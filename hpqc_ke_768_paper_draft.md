@@ -4,7 +4,7 @@
 **Author:** Max Gecse — BlackAnalytica Research (independent researcher), blackanalytica.com
 **Contact:** ietf@blackanalytica.com · ORCID 0009-0008-3294-1119 · github.com/gecsemax
 **Artifacts:** `hpqc_ke_768.spthy` (Tamarin), `hpqc_ke_768.pv` (ProVerif), `Makefile`
-**Repository:** https://github.com/gecsemax/hpqc-ke-768 · **Zenodo DOI:** `[assign on archival]`
+**Repository:** https://github.com/gecsemax/hpqc-ke-768 · **Zenodo DOI: 10.5281/zenodo.25836081
 
 ## Abstract
 

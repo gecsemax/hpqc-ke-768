@@ -17,17 +17,15 @@ This repository contains the protocol specification, two independent formal mode
 | `hpqc_ke_768.spthy` | Tamarin model: secrecy, PFS, two-directional injective agreement |
 | `hpqc_ke_768.pv` | ProVerif model: independent secrecy cross-check + identity-bound agreement |
 | `Makefile` | Runs both provers and captures `logs/` |
-| `logs/` | Verification output (produced by `make`; include before publishing) |
-
-> Note on filenames: if your download tool added a `_2` / `_3` suffix, rename the files to the
-> plain names above before committing — the models and docs reference each other by plain name.
+| `logs/` | Verification output (`env.txt`, `proverif_result.log`, `tamarin_result.log`) from the run below |
 
 ## Reproducing the verification
 
 Prerequisites (macOS / Apple Silicon):
 
 ```bash
-brew install proverif tamarin-prover      # or: opam install proverif
+brew install tamarin-prover/tap/tamarin-prover
+brew install opam && opam init -y && eval $(opam env) && opam install -y proverif
 ```
 
 Then:
@@ -55,15 +53,19 @@ secrecy against later identity-key compromise; two-directional injective agreeme
 **Argued computationally (not symbolic):** hybrid robustness — the session key stays secret if
 *either* X25519 *or* ML-KEM-768 remains secure. See `hpqc-combiner-security.md`.
 
-**Open / future work:** a local prover run with logs attached (run `make`); the combiner choice
-(current KMAC256 construction with a ROM argument, vs. adopting the peer-reviewed **X-Wing**
-combiner); on-target timing measurements (STM32H7/G4 native FDCAN, or MCP2518FD); and ML-KEM
-implicit-rejection / full multi-suite downgrade modelling.
+**Open / future work:** the combiner choice (current KMAC256 construction with a ROM argument,
+vs. adopting the peer-reviewed **X-Wing** combiner); on-target timing measurements
+(STM32H7/G4 native FDCAN, or MCP2518FD); and ML-KEM implicit-rejection / full multi-suite
+downgrade modelling.
 
 ## Status
 
-Symbolic models and computational argument complete; **local verification run pending** — run
-`make` and commit `logs/` before citing this as verified.
+**Symbolic security verified locally** (see `logs/`):
+
+- **Tamarin 1.12.0** (Maude 3.5.1): all 7 lemmas `verified`, clean wellformedness check.
+- **ProVerif 2.05**: all 4 queries `true`.
+
+The computational hybrid-robustness argument is in `hpqc-combiner-security.md`.
 
 ## License
 
@@ -72,5 +74,5 @@ Documentation (the `*.md` specification and paper draft): **CC BY 4.0**.
 
 ## Citation
 
-Archive on Zenodo for a DOI and cite that DOI from the ePrint/arXiv version.
+Archived on Zenodo for a DOI; cite that DOI from the ePrint/arXiv version.
 Primitive and combiner references are listed in `hpqc-combiner-security.md`.

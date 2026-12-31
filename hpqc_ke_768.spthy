@@ -58,24 +58,24 @@ rule Reveal_KID:
 
 /* ---------------------------- GW sends M1 ---------------------------- */
 rule GW_1_SendM1:
-  let suite = 'HPQC768'                   // 8-byte on-wire suite id (0x01 || "HPQC768")
-      X     = 'g'^~x                       // X25519 ephemeral public
-      ekG   = pk(~dkG)                     // ML-KEM ephemeral encapsulation key
+  let suite = 'HPQC768'
+      X     = 'g'^~ex
+      ekG   = pk(~dkG)
       M1    = <suite, ~nG, X, ekG>
   in
     [ !SharedKID($GW, $ECU, kid)
-    , Fr(~x)
+    , Fr(~ex)
     , Fr(~dkG)
     , Fr(~nG) ]
   --[ GW_Start($GW, $ECU, suite, ~nG) ]->
     [ Out(M1)
-    , St_GW1($GW, $ECU, kid, ~x, ~dkG, ~nG, X, ekG, suite) ]
+    , St_GW1($GW, $ECU, kid, ~ex, ~dkG, ~nG, X, ekG, suite) ]
 
 /* ---------------------- ECU receives M1, sends M2 ---------------------- */
 rule ECU_1_RecvM1_SendM2:
   let Y       = 'g'^~y
-      ss_cl   = X^~y                        // = g^(x*y)
-      ct      = aenc(~sspq, ekG)            // encapsulate: PKE of fresh shared secret ~sspq
+      ss_cl   = X^~y
+      ct      = aenc(~sspq, ekG)
       tau     = h(<suite, nG, X, ekG, ~nE, Y, ct>)
       kmaster = kdf(kid, <ss_cl, ~sspq>, tau)
       kconf   = kdf(kmaster, 'confirm', 'confirm')
@@ -93,14 +93,14 @@ rule ECU_1_RecvM1_SendM2:
 
 /* ---------------------- GW receives M2, sends M3 ---------------------- */
 rule GW_2_RecvM2_SendM3:
-  let ss_cl   = Y^~x
-      ss_pq   = adec(ct, ~dkG)              // decapsulate
+  let ss_cl   = Y^~ex
+      ss_pq   = adec(ct, ~dkG)
       tau     = h(<suite, ~nG, X, ekG, nE, Y, ct>)
       kmaster = kdf(kid, <ss_cl, ss_pq>, tau)
       kconf   = kdf(kmaster, 'confirm', 'confirm')
       macG    = mac(kconf, <'GW', tau>)
   in
-    [ St_GW1($GW, $ECU, kid, ~x, ~dkG, ~nG, X, ekG, suite)
+    [ St_GW1($GW, $ECU, kid, ~ex, ~dkG, ~nG, X, ekG, suite)
     , In(<nE, Y, ct, macE>) ]
   --[ Eq(macE, mac(kconf, <'ECU', tau>))
     , GW_Commit($GW, $ECU, suite, kmaster, tau) ]->
@@ -119,14 +119,12 @@ restriction Equality:
 
 /* ------------------------------ LEMMAS ------------------------------ */
 
-/* sanity: the protocol can complete */
 lemma executable:
   exists-trace
   "Ex gw ecu s k t #i #j.
         GW_Commit(gw, ecu, s, k, t) @ i
       & ECU_Commit(ecu, gw, s, k, t) @ j"
 
-/* master key secret when the pair's K_ID is never revealed */
 lemma secrecy_master_no_reveal:
   all-traces
   "All ecu gw s k t #i.
@@ -134,8 +132,6 @@ lemma secrecy_master_no_reveal:
       & not (Ex #r. RevealKID(gw, ecu) @ r)
     ==> not (Ex #j. K(k) @ j)"
 
-/* PFS: master key of a completed session stays secret even if K_ID leaks LATER
-   (because the session also binds ephemeral DH + KEM secrets that are deleted) */
 lemma pfs:
   all-traces
   "All ecu gw s k t #i.
@@ -143,8 +139,6 @@ lemma pfs:
       & (All #r. RevealKID(gw, ecu) @ r ==> #i < #r)
     ==> not (Ex #j. K(k) @ j)"
 
-/* same two secrecy properties stated for the GW side (the GW-side kmaster comes from the
-   same kid + tau binding, so it must enjoy the same guarantees) */
 lemma secrecy_master_GW_no_reveal:
   all-traces
   "All gw ecu s k t #i.
@@ -159,8 +153,6 @@ lemma pfs_GW:
       & (All #r. RevealKID(gw, ecu) @ r ==> #i < #r)
     ==> not (Ex #j. K(k) @ j)"
 
-/* injective agreement, ECU -> GW: GW commits only to a session the ECU actually ran
-   (same suite + transcript), and uniquely (no replay) */
 lemma injective_agreement_GW:
   all-traces
   "All gw ecu s k t #i.
@@ -170,8 +162,6 @@ lemma injective_agreement_GW:
         & not (Ex gw2 ecu2 s2 #i2.
                  GW_Commit(gw2, ecu2, s2, k, t) @ i2 & not(#i2 = #i))"
 
-/* injective agreement, GW -> ECU: ECU commits only to a session a GW actually committed
-   (same suite + transcript), and uniquely */
 lemma injective_agreement_ECU:
   all-traces
   "All ecu gw s k t #i.

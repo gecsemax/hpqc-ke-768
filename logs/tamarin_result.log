@@ -1,0 +1,888 @@
+maude tool: 'maude'
+ checking version: 3.5.1. OK.
+ checking installation: OK.
+[Theory HPQC_KE_768] Theory loaded
+[Theory HPQC_KE_768] Theory translated
+[Theory HPQC_KE_768] Derivation checks started
+[Theory HPQC_KE_768] Derivation checks ended
+[Theory HPQC_KE_768] Theory closed
+[Saturating Sources] Step 1 (Max 5)
+[Saturating Sources] Done
+[Saturating Sources] Step 1 (Max 5)
+[Saturating Sources] Done
+theory HPQC_KE_768
+
+begin
+
+// Function signature and definition of the equational theory E
+
+builtins: diffie-hellman
+functions: adec/2, aenc/2, fst/1, h/1, kdf/3, mac/2, pair/2, pk/1, snd/1
+equations:
+    adec(aenc(x.1, pk(x.2)), x.2) = x.1,
+    fst(<x.1, x.2>) = x.1,
+    snd(<x.1, x.2>) = x.2
+
+rule (modulo E) Setup_SharedIdentity:
+   [ Fr( ~kid ) ]
+  --[ SetupKID( $GW, $ECU ) ]->
+   [ !SharedKID( $GW, $ECU, ~kid ) ]
+
+  /* has exactly the trivial AC variant */
+
+restriction SingleKID:
+  "∀ gw ecu #i #j.
+    ((SetupKID( gw, ecu ) @ #i) ∧ (SetupKID( gw, ecu ) @ #j)) ⇒ (#i = #j)"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ gw ecu #i #j.
+    ((SetupKID( gw, ecu ) @ #i) ∧ (SetupKID( gw, ecu ) @ #j)) ⇒ (#i = #j)"
+  */
+
+rule (modulo E) Reveal_KID:
+   [ !SharedKID( $GW, $ECU, kid ) ]
+  --[ RevealKID( $GW, $ECU ) ]->
+   [ Out( kid ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) GW_1_SendM1:
+   [ !SharedKID( $GW, $ECU, kid ), Fr( ~ex ), Fr( ~dkG ), Fr( ~nG ) ]
+  --[ GW_Start( $GW, $ECU, 'HPQC768', ~nG ) ]->
+   [
+   Out( <'HPQC768', ~nG, 'g'^~ex, pk(~dkG)> ),
+   St_GW1( $GW, $ECU, kid, ~ex, ~dkG, ~nG, 'g'^~ex, pk(~dkG), 'HPQC768' )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) ECU_1_RecvM1_SendM2:
+   [
+   !SharedKID( $GW, $ECU, kid ), In( <suite, nG, X, ekG> ), Fr( ~y ),
+   Fr( ~sspq ), Fr( ~nE )
+   ]
+  --[
+  ECU_Running( $ECU, $GW, suite,
+               kdf(kid, <X^~y, ~sspq>,
+                   h(<suite, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)),
+               h(<suite, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)
+  )
+  ]->
+   [
+   Out( <~nE, 'g'^~y, aenc(~sspq, ekG), 
+         mac(kdf(kdf(kid, <X^~y, ~sspq>,
+                     h(<suite, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)),
+                 'confirm', 'confirm'),
+             <'ECU', h(<suite, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)>)
+        >
+   ),
+   St_ECU1( $ECU, $GW, kid,
+            kdf(kid, <X^~y, ~sspq>,
+                h(<suite, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)),
+            kdf(kdf(kid, <X^~y, ~sspq>,
+                    h(<suite, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)),
+                'confirm', 'confirm'),
+            h(<suite, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>), suite, ~nE
+   )
+   ]
+
+  /*
+  rule (modulo AC) ECU_1_RecvM1_SendM2:
+     [
+     !SharedKID( $GW, $ECU, kid ), In( <suite, nG, X, ekG> ), Fr( ~y ),
+     Fr( ~sspq ), Fr( ~nE )
+     ]
+    --[
+    ECU_Running( $ECU, $GW, suite,
+                 kdf(kid, <z, ~sspq>,
+                     h(<suite, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)),
+                 h(<suite, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)
+    )
+    ]->
+     [
+     Out( <~nE, 'g'^~y, aenc(~sspq, ekG), 
+           mac(kdf(kdf(kid, <z, ~sspq>,
+                       h(<suite, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)),
+                   'confirm', 'confirm'),
+               <'ECU', h(<suite, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)>)
+          >
+     ),
+     St_ECU1( $ECU, $GW, kid,
+              kdf(kid, <z, ~sspq>,
+                  h(<suite, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)),
+              kdf(kdf(kid, <z, ~sspq>,
+                      h(<suite, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)),
+                  'confirm', 'confirm'),
+              h(<suite, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>), suite, ~nE
+     )
+     ]
+    variants (modulo AC)
+    1. ~y    = ~y.15
+       X     = X.16
+       z     = X.16^~y.15
+    
+    2. ~y    = ~y.76
+       X     = x.145^x.146
+       z     = x.145^(~y.76*x.146)
+    
+    3. X     = DH_neutral
+       z     = DH_neutral
+  */
+
+rule (modulo E) GW_2_RecvM2_SendM3:
+   [
+   St_GW1( $GW, $ECU, kid, ~ex, ~dkG, ~nG, X, ekG, suite ),
+   In( <nE, Y, ct, macE> )
+   ]
+  --[
+  Eq( macE,
+      mac(kdf(kdf(kid, <Y^~ex, adec(ct, ~dkG)>,
+                  h(<suite, ~nG, X, ekG, nE, Y, ct>)),
+              'confirm', 'confirm'),
+          <'ECU', h(<suite, ~nG, X, ekG, nE, Y, ct>)>)
+  ),
+  GW_Commit( $GW, $ECU, suite,
+             kdf(kid, <Y^~ex, adec(ct, ~dkG)>, h(<suite, ~nG, X, ekG, nE, Y, ct>)),
+             h(<suite, ~nG, X, ekG, nE, Y, ct>)
+  )
+  ]->
+   [
+   Out( mac(kdf(kdf(kid, <Y^~ex, adec(ct, ~dkG)>,
+                    h(<suite, ~nG, X, ekG, nE, Y, ct>)),
+                'confirm', 'confirm'),
+            <'GW', h(<suite, ~nG, X, ekG, nE, Y, ct>)>)
+   )
+   ]
+
+  /*
+  rule (modulo AC) GW_2_RecvM2_SendM3:
+     [
+     St_GW1( $GW, $ECU, kid, ~ex, ~dkG, ~nG, X, ekG, suite ),
+     In( <nE, Y, ct, macE> )
+     ]
+    --[
+    Eq( macE,
+        mac(kdf(kdf(kid, <z, z.1>, h(<suite, ~nG, X, ekG, nE, Y, ct>)),
+                'confirm', 'confirm'),
+            <'ECU', h(<suite, ~nG, X, ekG, nE, Y, ct>)>)
+    ),
+    GW_Commit( $GW, $ECU, suite,
+               kdf(kid, <z, z.1>, h(<suite, ~nG, X, ekG, nE, Y, ct>)),
+               h(<suite, ~nG, X, ekG, nE, Y, ct>)
+    )
+    ]->
+     [
+     Out( mac(kdf(kdf(kid, <z, z.1>, h(<suite, ~nG, X, ekG, nE, Y, ct>)),
+                  'confirm', 'confirm'),
+              <'GW', h(<suite, ~nG, X, ekG, nE, Y, ct>)>)
+     )
+     ]
+    variants (modulo AC)
+     1. ~dkG  = ~dkG.22
+        ~ex   = ~ex.23
+        Y     = Y.26
+        ct    = ct.27
+        z     = Y.26^~ex.23
+        z.1   = adec(ct.27, ~dkG.22)
+    
+     2. ~dkG  = ~dkG.22
+        Y     = DH_neutral
+        ct    = ct.27
+        z     = DH_neutral
+        z.1   = adec(ct.27, ~dkG.22)
+    
+     3. ~dkG  = ~dkG.28
+        ~ex   = ~ex.29
+        Y     = z.39^inv(~ex.29)
+        ct    = ct.33
+        z     = z.39
+        z.1   = adec(ct.33, ~dkG.28)
+    
+     4. ~dkG  = ~dkG.29
+        ~ex   = ~ex.30
+        Y     = Y.33
+        ct    = aenc(z.41, pk(~dkG.29))
+        z     = Y.33^~ex.30
+        z.1   = z.41
+    
+     5. ~dkG  = ~dkG.29
+        ~ex   = ~ex.30
+        Y     = z.40^inv(~ex.30)
+        ct    = aenc(z.41, pk(~dkG.29))
+        z     = z.40
+        z.1   = z.41
+    
+     6. ~dkG  = ~dkG.29
+        Y     = DH_neutral
+        ct    = aenc(z.41, pk(~dkG.29))
+        z     = DH_neutral
+        z.1   = z.41
+    
+     7. ~dkG  = ~dkG.50
+        ~ex   = ~ex.51
+        Y     = x.95^x.96
+        ct    = ct.55
+        z     = x.95^(~ex.51*x.96)
+        z.1   = adec(ct.55, ~dkG.50)
+    
+     8. ~dkG  = ~dkG.53
+        ~ex   = ~ex.54
+        Y     = x.101^inv((~ex.54*x.102))
+        ct    = ct.58
+        z     = x.101^inv(x.102)
+        z.1   = adec(ct.58, ~dkG.53)
+    
+     9. ~dkG  = ~dkG.53
+        ~ex   = ~ex.54
+        Y     = x.101^(x.102*inv(~ex.54))
+        ct    = ct.58
+        z     = x.101^x.102
+        z.1   = adec(ct.58, ~dkG.53)
+    
+    10. ~dkG  = ~dkG.54
+        ~ex   = ~ex.55
+        Y     = x.102^(x.103*inv((~ex.55*x.104)))
+        ct    = ct.59
+        z     = x.102^(x.103*inv(x.104))
+        z.1   = adec(ct.59, ~dkG.54)
+    
+    11. ~dkG  = ~dkG.54
+        ~ex   = ~ex.55
+        Y     = x.103^x.104
+        ct    = aenc(z.66, pk(~dkG.54))
+        z     = x.103^(~ex.55*x.104)
+        z.1   = z.66
+    
+    12. ~dkG  = ~dkG.54
+        ~ex   = ~ex.55
+        Y     = x.103^inv((~ex.55*x.104))
+        ct    = aenc(z.66, pk(~dkG.54))
+        z     = x.103^inv(x.104)
+        z.1   = z.66
+    
+    13. ~dkG  = ~dkG.54
+        ~ex   = ~ex.55
+        Y     = x.103^(x.104*inv(~ex.55))
+        ct    = aenc(z.66, pk(~dkG.54))
+        z     = x.103^x.104
+        z.1   = z.66
+    
+    14. ~dkG  = ~dkG.55
+        ~ex   = ~ex.56
+        Y     = x.104^(x.105*inv((~ex.56*x.106)))
+        ct    = aenc(z.67, pk(~dkG.55))
+        z     = x.104^(x.105*inv(x.106))
+        z.1   = z.67
+  */
+
+rule (modulo E) ECU_2_RecvM3:
+   [ St_ECU1( $ECU, $GW, kid, kmaster, kconf, tau, suite, nE ), In( macG ) ]
+  --[
+  Eq( macG, mac(kconf, <'GW', tau>) ),
+  ECU_Commit( $ECU, $GW, suite, kmaster, tau )
+  ]->
+   [ ]
+
+  /* has exactly the trivial AC variant */
+
+restriction Equality:
+  "∀ a b #i. (Eq( a, b ) @ #i) ⇒ (a = b)"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ a b #i. (Eq( a, b ) @ #i) ⇒ (a = b)"
+  */
+
+lemma executable:
+  exists-trace
+  "∃ gw ecu s k t #i #j.
+    (GW_Commit( gw, ecu, s, k, t ) @ #i) ∧
+    (ECU_Commit( ecu, gw, s, k, t ) @ #j)"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ gw ecu s k t #i #j.
+  (GW_Commit( gw, ecu, s, k, t ) @ #i) ∧
+  (ECU_Commit( ecu, gw, s, k, t ) @ #j)"
+*/
+simplify
+solve( St_GW1( $GW, $ECU, kid, ~ex, ~dkG, ~nG, X, ekG, s ) ▶₀ #i )
+  case GW_1_SendM1
+  solve( St_ECU1( $ECU, $GW, kid.1,
+                  kdf(~kid, <z, z.1>, h(<'HPQC768', ~nG, 'g'^~ex, pk(~dkG), nE, Y, ct>)),
+                  kconf, h(<'HPQC768', ~nG, 'g'^~ex, pk(~dkG), nE, Y, ct>), 'HPQC768', nE.1
+         ) ▶₀ #j )
+    case ECU_1_RecvM1_SendM2
+    solve( !KU( ~nG ) @ #vk.11 )
+      case GW_1_SendM1
+      solve( !KU( ~nE ) @ #vk.2 )
+        case ECU_1_RecvM1_SendM2
+        solve( !KU( mac(kdf(kdf(~kid, <'g'^(~ex*~y), ~sspq>,
+                                h(<'HPQC768', ~nG, 'g'^~ex, pk(~dkG), ~nE, 'g'^~y, aenc(~sspq, pk(~dkG))
+                                  >)),
+                            'confirm', 'confirm'),
+                        <'ECU', 
+                         h(<'HPQC768', ~nG, 'g'^~ex, pk(~dkG), ~nE, 'g'^~y, aenc(~sspq, pk(~dkG))
+                           >)
+                        >)
+               ) @ #vk.9 )
+          case ECU_1_RecvM1_SendM2
+          solve( !KU( mac(kdf(kdf(~kid, <'g'^(~ex*~y), ~sspq>,
+                                  h(<'HPQC768', ~nG, 'g'^~ex, pk(~dkG), ~nE, 'g'^~y, aenc(~sspq, pk(~dkG))
+                                    >)),
+                              'confirm', 'confirm'),
+                          <'GW', 
+                           h(<'HPQC768', ~nG, 'g'^~ex, pk(~dkG), ~nE, 'g'^~y, aenc(~sspq, pk(~dkG))
+                             >)
+                          >)
+                 ) @ #vk.10 )
+            case GW_2_RecvM2_SendM3
+            solve( !KU( 'g'^~ex ) @ #vk.13 )
+              case GW_1_SendM1
+              solve( !KU( pk(~dkG) ) @ #vk.14 )
+                case GW_1_SendM1
+                solve( !KU( 'g'^~y ) @ #vk.12 )
+                  case ECU_1_RecvM1_SendM2
+                  solve( !KU( aenc(~sspq, pk(~dkG)) ) @ #vk.13 )
+                    case ECU_1_RecvM1_SendM2
+                    SOLVED // trace found
+                  qed
+                qed
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma secrecy_master_no_reveal:
+  all-traces
+  "∀ ecu gw s k t #i.
+    ((ECU_Commit( ecu, gw, s, k, t ) @ #i) ∧
+     (¬(∃ #r. RevealKID( gw, ecu ) @ #r))) ⇒
+    (¬(∃ #j. K( k ) @ #j))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ ecu gw s k t #i.
+  (ECU_Commit( ecu, gw, s, k, t ) @ #i)
+ ∧
+  (∀ #r. (RevealKID( gw, ecu ) @ #r) ⇒ ⊥) ∧ (∃ #j. (K( k ) @ #j))"
+*/
+simplify
+solve( St_ECU1( $ECU, $GW, kid, k, kconf, t, s, nE ) ▶₀ #i )
+  case ECU_1_RecvM1_SendM2
+  solve( splitEqs(1) )
+    case split_case_1
+    solve( !KU( kdf(~kid, <X^~y, ~sspq>,
+                    h(<s, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>))
+           ) @ #vk.1 )
+      case c_kdf
+      solve( !KU( ~kid ) @ #vk.9 )
+        case Reveal_KID
+        by contradiction /* from formulas */
+      qed
+    qed
+  next
+    case split_case_2
+    solve( !KU( kdf(~kid, <x^(~y*x.1), ~sspq>,
+                    h(<s, nG, x^x.1, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>))
+           ) @ #vk.1 )
+      case c_kdf
+      solve( !KU( ~kid ) @ #vk.9 )
+        case Reveal_KID
+        by contradiction /* from formulas */
+      qed
+    qed
+  next
+    case split_case_3
+    solve( !KU( kdf(~kid, <DH_neutral, ~sspq>,
+                    h(<s, nG, DH_neutral, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>))
+           ) @ #vk.1 )
+      case c_kdf
+      solve( !KU( ~kid ) @ #vk.10 )
+        case Reveal_KID
+        by contradiction /* from formulas */
+      qed
+    qed
+  qed
+qed
+
+lemma pfs:
+  all-traces
+  "∀ ecu gw s k t #i.
+    ((ECU_Commit( ecu, gw, s, k, t ) @ #i) ∧
+     (∀ #r. (RevealKID( gw, ecu ) @ #r) ⇒ (#i < #r))) ⇒
+    (¬(∃ #j. K( k ) @ #j))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ ecu gw s k t #i.
+  (ECU_Commit( ecu, gw, s, k, t ) @ #i)
+ ∧
+  (∀ #r. (RevealKID( gw, ecu ) @ #r) ⇒ #i < #r) ∧ (∃ #j. (K( k ) @ #j))"
+*/
+simplify
+solve( St_ECU1( $ECU, $GW, kid, k, kconf, t, s, nE ) ▶₀ #i )
+  case ECU_1_RecvM1_SendM2
+  solve( splitEqs(1) )
+    case split_case_1
+    solve( !KU( kdf(~kid, <X^~y, ~sspq>,
+                    h(<s, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>))
+           ) @ #vk.1 )
+      case c_kdf
+      solve( !KU( ~kid ) @ #vk.9 )
+        case Reveal_KID
+        solve( !KU( ~sspq ) @ #vk.13 )
+          case ECU_1_RecvM1_SendM2
+          solve( !KU( h(<s, nG, X, pk(x), ~nE, 'g'^~y, aenc(~sspq, pk(x))>)
+                 ) @ #vk.12 )
+            case c_h
+            solve( !KU( mac(kdf(kdf(~kid, <X^~y, ~sspq>,
+                                    h(<s, nG, X, pk(x), ~nE, 'g'^~y, aenc(~sspq, pk(x))>)),
+                                'confirm', 'confirm'),
+                            <'GW', h(<s, nG, X, pk(x), ~nE, 'g'^~y, aenc(~sspq, pk(x))>)>)
+                   ) @ #vk.5 )
+              case c_mac
+              solve( !KU( kdf(kdf(~kid, <X^~y, ~sspq>,
+                                  h(<s, nG, X, pk(x), ~nE, 'g'^~y, aenc(~sspq, pk(x))>)),
+                              'confirm', 'confirm')
+                     ) @ #vk.25 )
+                case c_kdf
+                by contradiction /* cyclic */
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  next
+    case split_case_2
+    solve( !KU( kdf(~kid, <x^(~y*x.1), ~sspq>,
+                    h(<s, nG, x^x.1, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>))
+           ) @ #vk.1 )
+      case c_kdf
+      solve( !KU( ~kid ) @ #vk.9 )
+        case Reveal_KID
+        solve( !KU( ~sspq ) @ #vk.13 )
+          case ECU_1_RecvM1_SendM2
+          solve( !KU( h(<s, nG, x^x.1, pk(x.2), ~nE, 'g'^~y, aenc(~sspq, pk(x.2))>)
+                 ) @ #vk.12 )
+            case c_h
+            solve( !KU( x^(~y*x.1) ) @ #vk.18 )
+              case ECU_1_RecvM1_SendM2_case_1
+              by solve( !KU( ~y ) @ #vk.31 )
+            next
+              case ECU_1_RecvM1_SendM2_case_2
+              by solve( !KU( ~y ) @ #vk.32 )
+            next
+              case ECU_1_RecvM1_SendM2_case_3
+              solve( !KU( mac(kdf(kdf(~kid, <'g'^(~y*x), ~sspq>,
+                                      h(<s, nG, 'g'^x, pk(x.1), ~nE, 'g'^~y, aenc(~sspq, pk(x.1))>)),
+                                  'confirm', 'confirm'),
+                              <'GW', h(<s, nG, 'g'^x, pk(x.1), ~nE, 'g'^~y, aenc(~sspq, pk(x.1))>)>)
+                     ) @ #vk.6 )
+                case GW_2_RecvM2_SendM3
+                by solve( !KU( ~dkG ) @ #vk.25 )
+              next
+                case c_mac
+                solve( !KU( kdf(kdf(~kid, <'g'^(~y*x), ~sspq>,
+                                    h(<s, nG, 'g'^x, pk(x.1), ~nE, 'g'^~y, aenc(~sspq, pk(x.1))>)),
+                                'confirm', 'confirm')
+                       ) @ #vk.26 )
+                  case c_kdf
+                  by contradiction /* cyclic */
+                qed
+              qed
+            next
+              case GW_1_SendM1_case_1
+              by solve( !KU( ~y ) @ #vk.24 )
+            next
+              case GW_1_SendM1_case_2
+              by solve( !KU( ~y ) @ #vk.25 )
+            next
+              case c_exp
+              by solve( !KU( ~y ) @ #vk.26 )
+            qed
+          qed
+        qed
+      qed
+    qed
+  next
+    case split_case_3
+    solve( !KU( kdf(~kid, <DH_neutral, ~sspq>,
+                    h(<s, nG, DH_neutral, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>))
+           ) @ #vk.1 )
+      case c_kdf
+      solve( !KU( ~kid ) @ #vk.10 )
+        case Reveal_KID
+        solve( !KU( ~sspq ) @ #vk.12 )
+          case ECU_1_RecvM1_SendM2
+          solve( !KU( h(<s, nG, DH_neutral, pk(x), ~nE, 'g'^~y, aenc(~sspq, pk(x))
+                        >)
+                 ) @ #vk.12 )
+            case c_h
+            solve( !KU( mac(kdf(kdf(~kid, <DH_neutral, ~sspq>,
+                                    h(<s, nG, DH_neutral, pk(x), ~nE, 'g'^~y, aenc(~sspq, pk(x))>)),
+                                'confirm', 'confirm'),
+                            <'GW', h(<s, nG, DH_neutral, pk(x), ~nE, 'g'^~y, aenc(~sspq, pk(x))>)>)
+                   ) @ #vk.5 )
+              case c_mac
+              solve( !KU( kdf(kdf(~kid, <DH_neutral, ~sspq>,
+                                  h(<s, nG, DH_neutral, pk(x), ~nE, 'g'^~y, aenc(~sspq, pk(x))>)),
+                              'confirm', 'confirm')
+                     ) @ #vk.24 )
+                case c_kdf
+                by contradiction /* cyclic */
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma secrecy_master_GW_no_reveal:
+  all-traces
+  "∀ gw ecu s k t #i.
+    ((GW_Commit( gw, ecu, s, k, t ) @ #i) ∧
+     (¬(∃ #r. RevealKID( gw, ecu ) @ #r))) ⇒
+    (¬(∃ #j. K( k ) @ #j))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ gw ecu s k t #i.
+  (GW_Commit( gw, ecu, s, k, t ) @ #i)
+ ∧
+  (∀ #r. (RevealKID( gw, ecu ) @ #r) ⇒ ⊥) ∧ (∃ #j. (K( k ) @ #j))"
+*/
+simplify
+solve( St_GW1( $GW, $ECU, kid, ~ex, ~dkG, ~nG, X, ekG, s ) ▶₀ #i )
+  case GW_1_SendM1
+  solve( !KU( kdf(~kid, <z, z.1>,
+                  h(<'HPQC768', ~nG, 'g'^~ex, pk(~dkG), nE, Y, ct>))
+         ) @ #vk.7 )
+    case c_kdf
+    solve( !KU( ~kid ) @ #vk.8 )
+      case Reveal_KID
+      by contradiction /* from formulas */
+    qed
+  qed
+qed
+
+lemma pfs_GW:
+  all-traces
+  "∀ gw ecu s k t #i.
+    ((GW_Commit( gw, ecu, s, k, t ) @ #i) ∧
+     (∀ #r. (RevealKID( gw, ecu ) @ #r) ⇒ (#i < #r))) ⇒
+    (¬(∃ #j. K( k ) @ #j))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ gw ecu s k t #i.
+  (GW_Commit( gw, ecu, s, k, t ) @ #i)
+ ∧
+  (∀ #r. (RevealKID( gw, ecu ) @ #r) ⇒ #i < #r) ∧ (∃ #j. (K( k ) @ #j))"
+*/
+simplify
+solve( St_GW1( $GW, $ECU, kid, ~ex, ~dkG, ~nG, X, ekG, s ) ▶₀ #i )
+  case GW_1_SendM1
+  solve( !KU( kdf(~kid, <z, z.1>,
+                  h(<'HPQC768', ~nG, 'g'^~ex, pk(~dkG), nE, Y, ct>))
+         ) @ #vk.7 )
+    case c_kdf
+    solve( !KU( ~kid ) @ #vk.8 )
+      case Reveal_KID
+      solve( !KU( h(<'HPQC768', ~nG, 'g'^~ex, pk(~dkG), nE, Y, ct>)
+             ) @ #vk.10 )
+        case c_h
+        solve( !KU( mac(kdf(kdf(~kid, <z, z.1>,
+                                h(<'HPQC768', ~nG, 'g'^~ex, pk(~dkG), nE, Y, ct>)),
+                            'confirm', 'confirm'),
+                        <'ECU', h(<'HPQC768', ~nG, 'g'^~ex, pk(~dkG), nE, Y, ct>)>)
+               ) @ #vk.11 )
+          case ECU_1_RecvM1_SendM2
+          solve( !KU( ~sspq ) @ #vk.15 )
+            case ECU_1_RecvM1_SendM2
+            by solve( !KU( ~dkG ) @ #vk.26 )
+          qed
+        next
+          case c_mac
+          solve( !KU( kdf(kdf(~kid, <z, z.1>,
+                              h(<'HPQC768', ~nG, 'g'^~ex, pk(~dkG), nE, Y, ct>)),
+                          'confirm', 'confirm')
+                 ) @ #vk.24 )
+            case c_kdf
+            by contradiction /* cyclic */
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma injective_agreement_GW:
+  all-traces
+  "∀ gw ecu s k t #i.
+    ((GW_Commit( gw, ecu, s, k, t ) @ #i) ∧
+     (¬(∃ #r. RevealKID( gw, ecu ) @ #r))) ⇒
+    ((∃ #j. (ECU_Running( ecu, gw, s, k, t ) @ #j) ∧ (#j < #i)) ∧
+     (¬(∃ gw2 ecu2 s2 #i2.
+         (GW_Commit( gw2, ecu2, s2, k, t ) @ #i2) ∧ (¬(#i2 = #i)))))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ gw ecu s k t #i.
+  (GW_Commit( gw, ecu, s, k, t ) @ #i)
+ ∧
+  (∀ #r. (RevealKID( gw, ecu ) @ #r) ⇒ ⊥) ∧
+  (((∀ #j. (ECU_Running( ecu, gw, s, k, t ) @ #j) ⇒ ¬(#j < #i)) ∨
+    (∃ gw2 ecu2 s2 #i2.
+      (GW_Commit( gw2, ecu2, s2, k, t ) @ #i2) ∧ ¬(#i2 = #i))))"
+*/
+simplify
+solve( (∀ #j.
+         (ECU_Running( $ECU, $GW, s,
+                       kdf(kid, <z, z.1>, h(<s, ~nG, X, ekG, nE, Y, ct>)),
+                       h(<s, ~nG, X, ekG, nE, Y, ct>)
+          ) @ #j)
+        ⇒
+         ¬(#j < #i))  ∥
+       (∃ gw2 ecu2 s2 #i2.
+         (GW_Commit( gw2, ecu2, s2,
+                     kdf(kid, <z, z.1>, h(<s, ~nG, X, ekG, nE, Y, ct>)),
+                     h(<s, ~nG, X, ekG, nE, Y, ct>)
+          ) @ #i2)
+        ∧
+         ¬(#i2 = #i)) )
+  case case_1
+  solve( St_GW1( $GW, $ECU, kid, ~ex, ~dkG, ~nG, X, ekG, s ) ▶₀ #i )
+    case GW_1_SendM1
+    solve( !KU( mac(kdf(kdf(~kid, <z, z.1>,
+                            h(<'HPQC768', ~nG, 'g'^~ex, pk(~dkG), nE, Y, ct>)),
+                        'confirm', 'confirm'),
+                    <'ECU', h(<'HPQC768', ~nG, 'g'^~ex, pk(~dkG), nE, Y, ct>)>)
+           ) @ #vk.6 )
+      case ECU_1_RecvM1_SendM2
+      by contradiction /* from formulas */
+    next
+      case c_mac
+      solve( !KU( kdf(kdf(~kid, <z, z.1>,
+                          h(<'HPQC768', ~nG, 'g'^~ex, pk(~dkG), nE, Y, ct>)),
+                      'confirm', 'confirm')
+             ) @ #vk.7 )
+        case c_kdf
+        solve( !KU( h(<'HPQC768', ~nG, 'g'^~ex, pk(~dkG), nE, Y, ct>)
+               ) @ #vk.10 )
+          case c_h
+          solve( !KU( kdf(~kid, <z, z.1>,
+                          h(<'HPQC768', ~nG, 'g'^~ex, pk(~dkG), nE, Y, ct>))
+                 ) @ #vk.13 )
+            case c_kdf
+            solve( !KU( ~kid ) @ #vk.23 )
+              case Reveal_KID
+              by contradiction /* from formulas */
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+next
+  case case_2
+  solve( (#i2 < #i)  ∥ (#i < #i2) )
+    case case_1
+    solve( St_GW1( $GW, $ECU, kid, ~ex, ~dkG, ~nG, X, ekG, s ) ▶₀ #i )
+      case GW_1_SendM1
+      solve( St_GW1( $GW.1, $ECU.1, ~kid, ~ex.1, ~dkG.1, ~nG, 'g'^~ex,
+                     pk(~dkG), 'HPQC768'
+             ) ▶₀ #i2 )
+        case GW_1_SendM1
+        by contradiction /* cyclic */
+      qed
+    qed
+  next
+    case case_2
+    solve( St_GW1( $GW, $ECU, kid, ~ex, ~dkG, ~nG, X, ekG, s ) ▶₀ #i )
+      case GW_1_SendM1
+      solve( St_GW1( $GW.1, $ECU.1, ~kid, ~ex.1, ~dkG.1, ~nG, 'g'^~ex,
+                     pk(~dkG), 'HPQC768'
+             ) ▶₀ #i2 )
+        case GW_1_SendM1
+        by contradiction /* cyclic */
+      qed
+    qed
+  qed
+qed
+
+lemma injective_agreement_ECU:
+  all-traces
+  "∀ ecu gw s k t #i.
+    ((ECU_Commit( ecu, gw, s, k, t ) @ #i) ∧
+     (¬(∃ #r. RevealKID( gw, ecu ) @ #r))) ⇒
+    ((∃ #j. (GW_Commit( gw, ecu, s, k, t ) @ #j) ∧ (#j < #i)) ∧
+     (¬(∃ ecu2 gw2 s2 #i2.
+         (ECU_Commit( ecu2, gw2, s2, k, t ) @ #i2) ∧ (¬(#i2 = #i)))))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ ecu gw s k t #i.
+  (ECU_Commit( ecu, gw, s, k, t ) @ #i)
+ ∧
+  (∀ #r. (RevealKID( gw, ecu ) @ #r) ⇒ ⊥) ∧
+  (((∀ #j. (GW_Commit( gw, ecu, s, k, t ) @ #j) ⇒ ¬(#j < #i)) ∨
+    (∃ ecu2 gw2 s2 #i2.
+      (ECU_Commit( ecu2, gw2, s2, k, t ) @ #i2) ∧ ¬(#i2 = #i))))"
+*/
+simplify
+solve( (∀ #j. (GW_Commit( $GW, $ECU, s, k, t ) @ #j) ⇒ ¬(#j < #i))  ∥
+       (∃ ecu2 gw2 s2 #i2.
+         (ECU_Commit( ecu2, gw2, s2, k, t ) @ #i2) ∧ ¬(#i2 = #i)) )
+  case case_1
+  solve( St_ECU1( $ECU, $GW, kid, k, kconf, t, s, nE ) ▶₀ #i )
+    case ECU_1_RecvM1_SendM2
+    solve( splitEqs(1) )
+      case split_case_1
+      solve( !KU( mac(kdf(kdf(~kid, <X^~y, ~sspq>,
+                              h(<s, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)),
+                          'confirm', 'confirm'),
+                      <'GW', h(<s, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)>)
+             ) @ #vk )
+        case c_mac
+        solve( !KU( kdf(kdf(~kid, <X^~y, ~sspq>,
+                            h(<s, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)),
+                        'confirm', 'confirm')
+               ) @ #vk.8 )
+          case c_kdf
+          solve( !KU( h(<s, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)
+                 ) @ #vk.11 )
+            case c_h
+            solve( !KU( kdf(~kid, <X^~y, ~sspq>,
+                            h(<s, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>))
+                   ) @ #vk.16 )
+              case c_kdf
+              solve( !KU( ~kid ) @ #vk.23 )
+                case Reveal_KID
+                by contradiction /* from formulas */
+              qed
+            qed
+          qed
+        qed
+      qed
+    next
+      case split_case_2
+      solve( !KU( mac(kdf(kdf(~kid, <x^(~y*x.1), ~sspq>,
+                              h(<s, nG, x^x.1, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)),
+                          'confirm', 'confirm'),
+                      <'GW', h(<s, nG, x^x.1, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)>)
+             ) @ #vk )
+        case GW_2_RecvM2_SendM3
+        by contradiction /* from formulas */
+      next
+        case c_mac
+        solve( !KU( kdf(kdf(~kid, <x^(~y*x.1), ~sspq>,
+                            h(<s, nG, x^x.1, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)),
+                        'confirm', 'confirm')
+               ) @ #vk.8 )
+          case c_kdf
+          solve( !KU( h(<s, nG, x^x.1, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)
+                 ) @ #vk.11 )
+            case c_h
+            solve( !KU( kdf(~kid, <x^(~y*x.1), ~sspq>,
+                            h(<s, nG, x^x.1, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>))
+                   ) @ #vk.16 )
+              case c_kdf
+              solve( !KU( ~kid ) @ #vk.23 )
+                case Reveal_KID
+                by contradiction /* from formulas */
+              qed
+            qed
+          qed
+        qed
+      qed
+    next
+      case split_case_3
+      solve( !KU( mac(kdf(kdf(~kid, <DH_neutral, ~sspq>,
+                              h(<s, nG, DH_neutral, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)),
+                          'confirm', 'confirm'),
+                      <'GW', h(<s, nG, DH_neutral, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)>)
+             ) @ #vk )
+        case c_mac
+        solve( !KU( kdf(kdf(~kid, <DH_neutral, ~sspq>,
+                            h(<s, nG, DH_neutral, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)),
+                        'confirm', 'confirm')
+               ) @ #vk.8 )
+          case c_kdf
+          solve( !KU( h(<s, nG, DH_neutral, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)
+                 ) @ #vk.11 )
+            case c_h
+            solve( !KU( kdf(~kid, <DH_neutral, ~sspq>,
+                            h(<s, nG, DH_neutral, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>))
+                   ) @ #vk.16 )
+              case c_kdf
+              solve( !KU( ~kid ) @ #vk.24 )
+                case Reveal_KID
+                by contradiction /* from formulas */
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+next
+  case case_2
+  solve( (#i2 < #i)  ∥ (#i < #i2) )
+    case case_1
+    solve( St_ECU1( $ECU, $GW, kid, k, kconf, t, s, nE ) ▶₀ #i )
+      case ECU_1_RecvM1_SendM2
+      solve( St_ECU1( $ECU.1, $GW.1, kid.1,
+                      kdf(~kid, <z, ~sspq>, h(<s, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)),
+                      kconf, h(<s, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>), s2, nE.1
+             ) ▶₀ #i2 )
+        case ECU_1_RecvM1_SendM2
+        by contradiction /* cyclic */
+      qed
+    qed
+  next
+    case case_2
+    solve( St_ECU1( $ECU, $GW, kid, k, kconf, t, s, nE ) ▶₀ #i )
+      case ECU_1_RecvM1_SendM2
+      solve( St_ECU1( $ECU.1, $GW.1, kid.1,
+                      kdf(~kid, <z, ~sspq>, h(<s, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>)),
+                      kconf, h(<s, nG, X, ekG, ~nE, 'g'^~y, aenc(~sspq, ekG)>), s2, nE.1
+             ) ▶₀ #i2 )
+        case ECU_1_RecvM1_SendM2
+        by contradiction /* cyclic */
+      qed
+    qed
+  qed
+qed
+
+/* All wellformedness checks were successful. */
+
+/*
+Generated from:
+Tamarin version 1.12.0
+Maude version 3.5.1
+Git revision: UNKNOWN, branch: UNKNOWN
+Compiled at: 2026-03-08 09:49:47.765662 UTC
+*/
+
+end
+
+==============================================================================
+summary of summaries:
+
+analyzed: hpqc_ke_768.spthy
+
+  processing time: 1.83s
+  
+  executable (exists-trace): verified (12 steps)
+  secrecy_master_no_reveal (all-traces): verified (12 steps)
+  pfs (all-traces): verified (31 steps)
+  secrecy_master_GW_no_reveal (all-traces): verified (5 steps)
+  pfs_GW (all-traces): verified (10 steps)
+  injective_agreement_GW (all-traces): verified (17 steps)
+  injective_agreement_ECU (all-traces): verified (30 steps)
+
+==============================================================================

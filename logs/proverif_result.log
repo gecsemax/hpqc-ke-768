@@ -1,0 +1,169 @@
+Linear part:
+exp(exp(g,x),y) = exp(exp(g,y),x)
+Completing equations...
+Completed equations:
+exp(exp(g,x),y) = exp(exp(g,y),x)
+Convergent part: No equation.
+Process 0 (that is, the initial process):
+{1}new kid: bitstring;
+(
+    {2}!
+    {3}let kid_1: bitstring = kid in
+    {4}let self: bitstring = gwId in
+    {5}let peer: bitstring = ecuId in
+    {6}new x: exponent;
+    {7}new dkG: skey;
+    {8}new nG: bitstring;
+    {9}let X: G = exp(g,x) in
+    {10}let ekG: pkey = pk(dkG) in
+    {11}out(c, (suite,nG,X,ekG));
+    {12}in(c, (nE: bitstring,Y: G,ct: bitstring,macE: bitstring));
+    {13}let ss_cl: G = exp(Y,x) in
+    {14}let ss_pq: bitstring = adec(ct,dkG) in
+    {15}let tau: bitstring = hash((suite,nG,X,ekG,nE,Y,ct)) in
+    {16}let km: bitstring = kdf(kid_1,(ss_cl,ss_pq),tau) in
+    {17}let kc: bitstring = kdf(km,lconf,lconf) in
+    {18}if (macE = mac(kc,(ecuTag,tau))) then
+    {19}event GWCommit(self,peer,km,tau);
+    {20}let ksecoc: bitstring = kdf(km,lsecoc,lsecoc) in
+    {21}new rG: bitstring;
+    {22}out(c, mac(kc,(gwTag,tau)));
+    {23}out(c, senc(probeG,ksecoc,rG))
+) | (
+    {24}!
+    {25}let kid_2: bitstring = kid in
+    {26}let self_1: bitstring = ecuId in
+    {27}let peer_1: bitstring = gwId in
+    {28}in(c, (suite2: bitstring,nG_1: bitstring,X_1: G,ekG_1: pkey));
+    {29}if (suite2 = suite) then
+    {30}new y: exponent;
+    {31}new sspq: bitstring;
+    {32}new nE_1: bitstring;
+    {33}let Y_1: G = exp(g,y) in
+    {34}let ss_cl_1: G = exp(X_1,y) in
+    {35}let ct_1: bitstring = aenc(sspq,ekG_1) in
+    {36}let tau_1: bitstring = hash((suite2,nG_1,X_1,ekG_1,nE_1,Y_1,ct_1)) in
+    {37}let km_1: bitstring = kdf(kid_2,(ss_cl_1,sspq),tau_1) in
+    {38}let kc_1: bitstring = kdf(km_1,lconf,lconf) in
+    {39}event ECURunning(self_1,peer_1,km_1,tau_1);
+    {40}out(c, (nE_1,Y_1,ct_1,mac(kc_1,(ecuTag,tau_1))));
+    {41}in(c, macG: bitstring);
+    {42}if (macG = mac(kc_1,(gwTag,tau_1))) then
+    {43}event ECUCommit(self_1,peer_1,km_1,tau_1);
+    {44}let ksecoc_1: bitstring = kdf(km_1,lsecoc,lsecoc) in
+    {45}new rE: bitstring;
+    {46}out(c, senc(probeE,ksecoc_1,rE))
+)
+
+--  Process 1 (that is, process 0, with let moved downwards):
+{1}new kid: bitstring;
+(
+    {2}!
+    {6}new x: exponent;
+    {7}new dkG: skey;
+    {8}new nG: bitstring;
+    {10}let ekG: pkey = pk(dkG) in
+    {9}let X: G = exp(g,x) in
+    {11}out(c, (suite,nG,X,ekG));
+    {12}in(c, (nE: bitstring,Y: G,ct: bitstring,macE: bitstring));
+    {14}let ss_pq: bitstring = adec(ct,dkG) in
+    {15}let tau: bitstring = hash((suite,nG,X,ekG,nE,Y,ct)) in
+    {13}let ss_cl: G = exp(Y,x) in
+    {3}let kid_1: bitstring = kid in
+    {16}let km: bitstring = kdf(kid_1,(ss_cl,ss_pq),tau) in
+    {17}let kc: bitstring = kdf(km,lconf,lconf) in
+    {18}if (macE = mac(kc,(ecuTag,tau))) then
+    {5}let peer: bitstring = ecuId in
+    {4}let self: bitstring = gwId in
+    {19}event GWCommit(self,peer,km,tau);
+    {21}new rG: bitstring;
+    {22}out(c, mac(kc,(gwTag,tau)));
+    {20}let ksecoc: bitstring = kdf(km,lsecoc,lsecoc) in
+    {23}out(c, senc(probeG,ksecoc,rG))
+) | (
+    {24}!
+    {28}in(c, (suite2: bitstring,nG_1: bitstring,X_1: G,ekG_1: pkey));
+    {29}if (suite2 = suite) then
+    {30}new y: exponent;
+    {31}new sspq: bitstring;
+    {32}new nE_1: bitstring;
+    {35}let ct_1: bitstring = aenc(sspq,ekG_1) in
+    {33}let Y_1: G = exp(g,y) in
+    {36}let tau_1: bitstring = hash((suite2,nG_1,X_1,ekG_1,nE_1,Y_1,ct_1)) in
+    {34}let ss_cl_1: G = exp(X_1,y) in
+    {25}let kid_2: bitstring = kid in
+    {37}let km_1: bitstring = kdf(kid_2,(ss_cl_1,sspq),tau_1) in
+    {27}let peer_1: bitstring = gwId in
+    {26}let self_1: bitstring = ecuId in
+    {39}event ECURunning(self_1,peer_1,km_1,tau_1);
+    {38}let kc_1: bitstring = kdf(km_1,lconf,lconf) in
+    {40}out(c, (nE_1,Y_1,ct_1,mac(kc_1,(ecuTag,tau_1))));
+    {41}in(c, macG: bitstring);
+    {42}if (macG = mac(kc_1,(gwTag,tau_1))) then
+    {43}event ECUCommit(self_1,peer_1,km_1,tau_1);
+    {45}new rE: bitstring;
+    {44}let ksecoc_1: bitstring = kdf(km_1,lsecoc,lsecoc) in
+    {46}out(c, senc(probeE,ksecoc_1,rE))
+)
+
+-- Query not attacker(probeG[]) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 116 rules (44 with conclusion selected). Queue: 6 rules.
+Starting query not attacker(probeG[])
+RESULT not attacker(probeG[]) is true.
+-- Query not attacker(probeE[]) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 116 rules (44 with conclusion selected). Queue: 6 rules.
+Starting query not attacker(probeE[])
+RESULT not attacker(probeE[]) is true.
+-- Query inj-event(GWCommit(a,b,km_2,t)) ==> inj-event(ECURunning(b,a,km_2,t)) in process 1.
+Translating the process into Horn clauses...
+select attacker(exp(g,x_1))/-5000
+Completing...
+200 rules inserted. Base: 118 rules (47 with conclusion selected). Queue: 12 rules.
+Starting query inj-event(GWCommit(a,b,km_2,t)) ==> inj-event(ECURunning(b,a,km_2,t))
+goal reachable: b-inj-event(ECURunning(ecuId[],gwId[],kdf(kid[],(exp(exp(g,x_1),y_1),sspq_1),hash((suite,nG_2,exp(g,x_1),pk(dkG_1),nE_2,exp(g,y_1),aenc(sspq_1,pk(dkG_1))))),hash((suite,nG_2,exp(g,x_1),pk(dkG_1),nE_2,exp(g,y_1),aenc(sspq_1,pk(dkG_1))))),@occ39_1) -> inj-event(GWCommit(gwId[],ecuId[],kdf(kid[],(exp(exp(g,x_1),y_1),sspq_1),hash((suite,nG_2,exp(g,x_1),pk(dkG_1),nE_2,exp(g,y_1),aenc(sspq_1,pk(dkG_1))))),hash((suite,nG_2,exp(g,x_1),pk(dkG_1),nE_2,exp(g,y_1),aenc(sspq_1,pk(dkG_1))))),@occ19_1)
+The hypothesis occurs strictly before the conclusion.
+Abbreviations:
+x_1 = x[!1 = @sid]
+dkG_1 = dkG[!1 = @sid]
+nG_2 = nG[!1 = @sid]
+y_1 = y[ekG_1 = pk(dkG_1),X_1 = exp(g,x_1),nG_1 = nG_2,suite2 = suite,!1 = @sid_1]
+sspq_1 = sspq[ekG_1 = pk(dkG_1),X_1 = exp(g,x_1),nG_1 = nG_2,suite2 = suite,!1 = @sid_1]
+nE_2 = nE_1[ekG_1 = pk(dkG_1),X_1 = exp(g,x_1),nG_1 = nG_2,suite2 = suite,!1 = @sid_1]
+@occ19_1 = @occ19[macE = mac(kdf(kdf(kid[],(exp(exp(g,x_1),y_1),sspq_1),hash((suite,nG_2,exp(g,x_1),pk(dkG_1),nE_2,exp(g,y_1),aenc(sspq_1,pk(dkG_1))))),lconf,lconf),(ecuTag,hash((suite,nG_2,exp(g,x_1),pk(dkG_1),nE_2,exp(g,y_1),aenc(sspq_1,pk(dkG_1)))))),ct = aenc(sspq_1,pk(dkG_1)),Y = exp(g,y_1),nE = nE_2,!1 = @sid]
+@occ39_1 = @occ39[ekG_1 = pk(dkG_1),X_1 = exp(g,x_1),nG_1 = nG_2,suite2 = suite,!1 = @sid_1]
+RESULT inj-event(GWCommit(a,b,km_2,t)) ==> inj-event(ECURunning(b,a,km_2,t)) is true.
+-- Query inj-event(ECUCommit(a,b,km_2,t)) ==> inj-event(GWCommit(b,a,km_2,t)) in process 1.
+Translating the process into Horn clauses...
+Completing...
+200 rules inserted. Base: 115 rules (42 with conclusion selected). Queue: 21 rules.
+Starting query inj-event(ECUCommit(a,b,km_2,t)) ==> inj-event(GWCommit(b,a,km_2,t))
+goal reachable: b-inj-event(GWCommit(gwId[],ecuId[],kdf(kid[],(exp(exp(g,y_1),x_1),sspq_1),hash((suite,nG_2,exp(g,x_1),pk(dkG_1),nE_2,exp(g,y_1),aenc(sspq_1,pk(dkG_1))))),hash((suite,nG_2,exp(g,x_1),pk(dkG_1),nE_2,exp(g,y_1),aenc(sspq_1,pk(dkG_1))))),@occ19_2) -> inj-event(ECUCommit(ecuId[],gwId[],kdf(kid[],(exp(exp(g,y_1),x_1),sspq_1),hash((suite,nG_2,exp(g,x_1),pk(dkG_1),nE_2,exp(g,y_1),aenc(sspq_1,pk(dkG_1))))),hash((suite,nG_2,exp(g,x_1),pk(dkG_1),nE_2,exp(g,y_1),aenc(sspq_1,pk(dkG_1))))),@occ43_1)
+The hypothesis occurs strictly before the conclusion.
+Abbreviations:
+dkG_1 = dkG[!1 = @sid]
+x_1 = x[!1 = @sid]
+nG_2 = nG[!1 = @sid]
+y_1 = y[ekG_1 = pk(dkG_1),X_1 = exp(g,x_1),nG_1 = nG_2,suite2 = suite,!1 = @sid_1]
+sspq_1 = sspq[ekG_1 = pk(dkG_1),X_1 = exp(g,x_1),nG_1 = nG_2,suite2 = suite,!1 = @sid_1]
+nE_2 = nE_1[ekG_1 = pk(dkG_1),X_1 = exp(g,x_1),nG_1 = nG_2,suite2 = suite,!1 = @sid_1]
+@occ43_1 = @occ43[macG = mac(kdf(kdf(kid[],(exp(exp(g,y_1),x_1),sspq_1),hash((suite,nG_2,exp(g,x_1),pk(dkG_1),nE_2,exp(g,y_1),aenc(sspq_1,pk(dkG_1))))),lconf,lconf),(gwTag,hash((suite,nG_2,exp(g,x_1),pk(dkG_1),nE_2,exp(g,y_1),aenc(sspq_1,pk(dkG_1)))))),ekG_1 = pk(dkG_1),X_1 = exp(g,x_1),nG_1 = nG_2,suite2 = suite,!1 = @sid_1]
+@occ19_2 = @occ19_1[macE = mac(kdf(kdf(kid[],(exp(exp(g,y_1),x_1),sspq_1),hash((suite,nG_2,exp(g,x_1),pk(dkG_1),nE_2,exp(g,y_1),aenc(sspq_1,pk(dkG_1))))),lconf,lconf),(ecuTag,hash((suite,nG_2,exp(g,x_1),pk(dkG_1),nE_2,exp(g,y_1),aenc(sspq_1,pk(dkG_1)))))),ct = aenc(sspq_1,pk(dkG_1)),Y = exp(g,y_1),nE = nE_2,!1 = @sid]
+RESULT inj-event(ECUCommit(a,b,km_2,t)) ==> inj-event(GWCommit(b,a,km_2,t)) is true.
+
+--------------------------------------------------------------
+Verification summary:
+
+Query not attacker(probeG[]) is true.
+
+Query not attacker(probeE[]) is true.
+
+Query inj-event(GWCommit(a,b,km_2,t)) ==> inj-event(ECURunning(b,a,km_2,t)) is true.
+
+Query inj-event(ECUCommit(a,b,km_2,t)) ==> inj-event(GWCommit(b,a,km_2,t)) is true.
+
+--------------------------------------------------------------
+

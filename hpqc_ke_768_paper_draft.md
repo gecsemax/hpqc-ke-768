@@ -8,18 +8,7 @@ Status: v1.0 — symbolic verification complete (Tamarin 7/7, ProVerif 4/4); arc
 
 ## Abstract
 
-Securing in-vehicle Controller Area Network with Flexible Data-Rate (CAN FD) buses under AUTOSAR
-SecOC requires lightweight, low-latency key establishment. Transitioning to post-quantum cryptography
-(PQC) here is hard: the 64-byte frame payload and tight boot-time budgets make multi-kilobyte
-post-quantum signatures (e.g. ML-DSA) impractical for routine handshakes. This paper specifies
-**HPQC-KE/768**, a three-message hybrid key exchange for AUTOSAR SecOC over ISO-TP / CAN FD. It
-combines X25519 (RFC 7748) and ML-KEM-768 (FIPS 203) via KMAC256 (NIST SP 800-185), authenticating
-the zonal Gateway (GW) and ECU with a pre-shared 256-bit symmetric identity key `K_ID` provisioned
-inside EVITA Medium/Full HSMs. We analyse symbolic security with two independent tools — Tamarin and
-ProVerif — establishing session-key secrecy, mutual injective agreement (including suite integrity),
-and perfect forward secrecy (PFS) against late `K_ID` compromise. We then give the computational
-hybrid-robustness argument for the combiner in the Random Oracle Model, outline standard-model
-options (dual-PRF / X-Wing), and document the remaining limitations transparently.
+Securing in-vehicle Controller Area Network with Flexible Data-Rate (CAN FD) buses under AUTOSAR SecOC requires lightweight, low-latency key establishment. Transitioning to post-quantum cryptography (PQC) here is hard: the 64-byte frame payload and tight boot-time budgets make multi-kilobyte post-quantum signatures (e.g. ML-DSA) impractical for routine handshakes. This paper specifies **HPQC-KE/768**, a three-message hybrid key exchange for AUTOSAR SecOC over ISO-TP / CAN FD. It combines X25519 (RFC 7748) and ML-KEM-768 (FIPS 203) via KMAC256 (NIST SP 800-185), authenticating the zonal Gateway (GW) and ECU with a pre-shared 256-bit symmetric identity key `K_ID` provisioned inside EVITA Medium/Full HSMs. The contribution is one of engineering and formal analysis rather than a new primitive: we show how standard hybrid post-quantum primitives can be fitted to the bandwidth and timing constraints of an automotive bus by replacing heavy post-quantum signatures with a hardware-bound symmetric identity key, and we verify the resulting protocol with two independent machine-checked symbolic models. Using Tamarin and ProVerif, we establish session-key secrecy, mutual injective agreement (including suite integrity), and perfect forward secrecy (PFS) against late `K_ID` compromise. We then give the computational hybrid-robustness argument for the combiner in the Random Oracle Model, outline standard-model options (dual-PRF / X-Wing), and document the remaining limitations transparently.
 
 **Keywords:** automotive security, AUTOSAR SecOC, CAN FD, post-quantum cryptography, hybrid KEM,
 ML-KEM, X25519, formal verification, Tamarin, ProVerif.

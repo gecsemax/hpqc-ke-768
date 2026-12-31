@@ -1,0 +1,184 @@
+/*
+  HPQC-KE/768 — Hybrid post-quantum key exchange for AUTOSAR SecOC over CAN FD
+  Symbolic model for Tamarin Prover.  (rev. 3 — review fixes applied)
+
+  Parties:  Gateway (GW, initiator)  <->  ECU (responder)
+  Hybrid:   X25519  (built-in diffie-hellman)
+          + ML-KEM-768 (modelled as PKE-of-a-fresh-secret: the standard symbolic KEM trick)
+  Auth:     pre-shared 256-bit symmetric identity key K_ID (keys the KDF/combiner)
+
+  Changes:
+    - SUITE is now an explicit variable bound into the transcript tau and carried in the
+      agreement facts  => suite/field integrity is provable.
+    - Added Reveal_KID rule + a perfect-forward-secrecy lemma (pfs).
+    - Added injective agreement in BOTH directions.
+    - Added GW-side secrecy + pfs lemmas; removed the dead St_GW2 fact.
+
+  Proves (crypto assumed ideal, Dolev-Yao attacker):
+    - secrecy of the master key when K_ID is not revealed
+    - PFS: master key stays secret even if K_ID is revealed AFTER the session
+    - injective agreement in BOTH directions (mutual auth, replay/MITM resistance),
+      including agreement on SUITE
+    - executability
+
+  Does NOT prove: the "secure if ONE primitive is broken" hybrid property. That is a
+  COMPUTATIONAL statement about the KMAC combiner (dual-PRF), argued separately in the .md.
+  Also not captured: ML-KEM IND-CCA2 / FIPS-203 implicit rejection (aenc/adec is an
+  idealised PKE abstraction).
+
+  Run:
+    tamarin-prover --prove --auto-sources hpqc_ke_768.spthy
+  If backward search stalls, use an oracle:
+    tamarin-prover --prove --heuristic=O --oraclename=hpqc.oracle hpqc_ke_768.spthy
+*/
+
+theory HPQC_KE_768
+begin
+
+builtins: diffie-hellman, asymmetric-encryption, hashing
+
+/* kdf(key, ctx, label) -> derived key ;  mac(key, msg) -> tag */
+functions: kdf/3, mac/2
+
+/* ---------- long-term shared identity key, provisioned per GW<->ECU pair ---------- */
+rule Setup_SharedIdentity:
+    [ Fr(~kid) ]
+  --[ SetupKID($GW, $ECU) ]->
+    [ !SharedKID($GW, $ECU, ~kid) ]
+
+/* at most one identity key per (GW,ECU) pair, so RevealKID refers to a unique key */
+restriction SingleKID:
+  "All gw ecu #i #j. SetupKID(gw, ecu) @ i & SetupKID(gw, ecu) @ j ==> #i = #j"
+
+/* reveal of the long-term identity key, for PFS / KCI analysis */
+rule Reveal_KID:
+    [ !SharedKID($GW, $ECU, kid) ]
+  --[ RevealKID($GW, $ECU) ]->
+    [ Out(kid) ]
+
+/* ---------------------------- GW sends M1 ---------------------------- */
+rule GW_1_SendM1:
+  let suite = 'HPQC768'                   // 8-byte on-wire suite id (0x01 || "HPQC768")
+      X     = 'g'^~x                       // X25519 ephemeral public
+      ekG   = pk(~dkG)                     // ML-KEM ephemeral encapsulation key
+      M1    = <suite, ~nG, X, ekG>
+  in
+    [ !SharedKID($GW, $ECU, kid)
+    , Fr(~x)
+    , Fr(~dkG)
+    , Fr(~nG) ]
+  --[ GW_Start($GW, $ECU, suite, ~nG) ]->
+    [ Out(M1)
+    , St_GW1($GW, $ECU, kid, ~x, ~dkG, ~nG, X, ekG, suite) ]
+
+/* ---------------------- ECU receives M1, sends M2 ---------------------- */
+rule ECU_1_RecvM1_SendM2:
+  let Y       = 'g'^~y
+      ss_cl   = X^~y                        // = g^(x*y)
+      ct      = aenc(~sspq, ekG)            // encapsulate: PKE of fresh shared secret ~sspq
+      tau     = h(<suite, nG, X, ekG, ~nE, Y, ct>)
+      kmaster = kdf(kid, <ss_cl, ~sspq>, tau)
+      kconf   = kdf(kmaster, 'confirm', 'confirm')
+      macE    = mac(kconf, <'ECU', tau>)
+      M2      = <~nE, Y, ct, macE>
+  in
+    [ !SharedKID($GW, $ECU, kid)
+    , In(<suite, nG, X, ekG>)
+    , Fr(~y)
+    , Fr(~sspq)
+    , Fr(~nE) ]
+  --[ ECU_Running($ECU, $GW, suite, kmaster, tau) ]->
+    [ Out(M2)
+    , St_ECU1($ECU, $GW, kid, kmaster, kconf, tau, suite, ~nE) ]
+
+/* ---------------------- GW receives M2, sends M3 ---------------------- */
+rule GW_2_RecvM2_SendM3:
+  let ss_cl   = Y^~x
+      ss_pq   = adec(ct, ~dkG)              // decapsulate
+      tau     = h(<suite, ~nG, X, ekG, nE, Y, ct>)
+      kmaster = kdf(kid, <ss_cl, ss_pq>, tau)
+      kconf   = kdf(kmaster, 'confirm', 'confirm')
+      macG    = mac(kconf, <'GW', tau>)
+  in
+    [ St_GW1($GW, $ECU, kid, ~x, ~dkG, ~nG, X, ekG, suite)
+    , In(<nE, Y, ct, macE>) ]
+  --[ Eq(macE, mac(kconf, <'ECU', tau>))
+    , GW_Commit($GW, $ECU, suite, kmaster, tau) ]->
+    [ Out(macG) ]
+
+/* ------------------------ ECU receives M3, done ------------------------ */
+rule ECU_2_RecvM3:
+    [ St_ECU1($ECU, $GW, kid, kmaster, kconf, tau, suite, nE)
+    , In(macG) ]
+  --[ Eq(macG, mac(kconf, <'GW', tau>))
+    , ECU_Commit($ECU, $GW, suite, kmaster, tau) ]->
+    [ ]
+
+restriction Equality:
+  "All a b #i. Eq(a,b) @ i ==> a = b"
+
+/* ------------------------------ LEMMAS ------------------------------ */
+
+/* sanity: the protocol can complete */
+lemma executable:
+  exists-trace
+  "Ex gw ecu s k t #i #j.
+        GW_Commit(gw, ecu, s, k, t) @ i
+      & ECU_Commit(ecu, gw, s, k, t) @ j"
+
+/* master key secret when the pair's K_ID is never revealed */
+lemma secrecy_master_no_reveal:
+  all-traces
+  "All ecu gw s k t #i.
+        ECU_Commit(ecu, gw, s, k, t) @ i
+      & not (Ex #r. RevealKID(gw, ecu) @ r)
+    ==> not (Ex #j. K(k) @ j)"
+
+/* PFS: master key of a completed session stays secret even if K_ID leaks LATER
+   (because the session also binds ephemeral DH + KEM secrets that are deleted) */
+lemma pfs:
+  all-traces
+  "All ecu gw s k t #i.
+        ECU_Commit(ecu, gw, s, k, t) @ i
+      & (All #r. RevealKID(gw, ecu) @ r ==> #i < #r)
+    ==> not (Ex #j. K(k) @ j)"
+
+/* same two secrecy properties stated for the GW side (the GW-side kmaster comes from the
+   same kid + tau binding, so it must enjoy the same guarantees) */
+lemma secrecy_master_GW_no_reveal:
+  all-traces
+  "All gw ecu s k t #i.
+        GW_Commit(gw, ecu, s, k, t) @ i
+      & not (Ex #r. RevealKID(gw, ecu) @ r)
+    ==> not (Ex #j. K(k) @ j)"
+
+lemma pfs_GW:
+  all-traces
+  "All gw ecu s k t #i.
+        GW_Commit(gw, ecu, s, k, t) @ i
+      & (All #r. RevealKID(gw, ecu) @ r ==> #i < #r)
+    ==> not (Ex #j. K(k) @ j)"
+
+/* injective agreement, ECU -> GW: GW commits only to a session the ECU actually ran
+   (same suite + transcript), and uniquely (no replay) */
+lemma injective_agreement_GW:
+  all-traces
+  "All gw ecu s k t #i.
+        GW_Commit(gw, ecu, s, k, t) @ i
+      & not (Ex #r. RevealKID(gw, ecu) @ r)
+    ==> ( Ex #j. ECU_Running(ecu, gw, s, k, t) @ j & #j < #i )
+        & not (Ex gw2 ecu2 s2 #i2.
+                 GW_Commit(gw2, ecu2, s2, k, t) @ i2 & not(#i2 = #i))"
+
+/* injective agreement, GW -> ECU: ECU commits only to a session a GW actually committed
+   (same suite + transcript), and uniquely */
+lemma injective_agreement_ECU:
+  all-traces
+  "All ecu gw s k t #i.
+        ECU_Commit(ecu, gw, s, k, t) @ i
+      & not (Ex #r. RevealKID(gw, ecu) @ r)
+    ==> ( Ex #j. GW_Commit(gw, ecu, s, k, t) @ j & #j < #i )
+        & not (Ex ecu2 gw2 s2 #i2.
+                 ECU_Commit(ecu2, gw2, s2, k, t) @ i2 & not(#i2 = #i))"
+
+end

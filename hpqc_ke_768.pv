@@ -1,0 +1,135 @@
+(*
+  HPQC-KE/768 — ProVerif secrecy cross-check   (rev. 3)
+  Companion to the Tamarin model hpqc_ke_768.spthy.
+
+  Purpose: an INDEPENDENT tool + independent encoding that confirms the main
+  secrecy result, so a reviewer sees the property does not depend on one modelling.
+
+  Parties:  Gateway (initiator) <-> ECU (responder), sharing a secret identity key kid.
+  Hybrid:   X25519 (standard ProVerif DH equation) + ML-KEM-768 (idealised PKE of a fresh secret).
+
+  Checks:
+    1. Session-key secrecy: distinct private values probeG / probeE, each sent under K_SecOC
+       by one party, stay secret (attacker(probeG) and attacker(probeE) must be NOT derivable).
+    2. Injective agreement in both directions, now binding the PARTY IDENTITIES
+       (self/peer), not only (km, tau).
+
+  rev.3 changes (review fixes):
+    - senc is randomised (fresh nonce) to remove deterministic-ciphertext artefacts.
+    - events carry self/peer identities; correspondence queries bind them.
+
+  Out of scope (state in the paper): PFS / kid-leak phase, FV_epoch, full multi-suite
+  downgrade, and a richer multi-party identity/keytable model with dishonest peers;
+  and the computational "secure if ONE primitive breaks" (dual-PRF) hybrid property.
+
+  Run (not executed here — run locally):
+    brew install proverif           # or:  opam install proverif
+    proverif hpqc_ke_768.pv
+*)
+
+(* ---- public, attacker-controlled network ---- *)
+free c: channel.
+
+(* ---- X25519, standard ProVerif Diffie-Hellman equation ---- *)
+type G.
+type exponent.
+const g: G [data].
+fun exp(G, exponent): G.
+equation forall x: exponent, y: exponent; exp(exp(g,x),y) = exp(exp(g,y),x).
+
+(* ---- ML-KEM-768 as idealised PKE of a fresh shared secret ---- *)
+type skey.
+type pkey.
+fun pk(skey): pkey.
+fun aenc(bitstring, pkey): bitstring.
+reduc forall m: bitstring, k: skey; adec(aenc(m, pk(k)), k) = m.
+
+(* ---- KDF (KMAC combiner/derivation), MAC, randomised symmetric enc ---- *)
+fun kdf(bitstring, bitstring, bitstring): bitstring.
+fun mac(bitstring, bitstring): bitstring.
+fun hash(bitstring): bitstring.
+fun senc(bitstring, bitstring, bitstring): bitstring.           (* senc(msg, key, nonce) *)
+reduc forall m: bitstring, k: bitstring, r: bitstring; sdec(senc(m,k,r), k) = m.
+
+(* type converters so G / pkey values can enter hash and kdf *)
+fun Gtob(G): bitstring     [data, typeConverter].
+fun pktob(pkey): bitstring [data, typeConverter].
+
+(* public constants: suite id, KDF labels, role tags *)
+const suite:  bitstring [data].
+const lconf:  bitstring [data].
+const lsecoc: bitstring [data].
+const ecuTag: bitstring [data].
+const gwTag:  bitstring [data].
+
+(* party identities (public) *)
+free gwId:  bitstring.
+free ecuId: bitstring.
+
+(* probes: distinct private values, one per party, transmitted under the derived SecOC key *)
+free probeG: bitstring [private].
+free probeE: bitstring [private].
+
+(* events: (self, peer, km, tau) *)
+event GWCommit(bitstring, bitstring, bitstring, bitstring).
+event ECURunning(bitstring, bitstring, bitstring, bitstring).
+event ECUCommit(bitstring, bitstring, bitstring, bitstring).
+
+(* ---- queries ---- *)
+(* 1. session-key secrecy: neither probe may leak *)
+query attacker(probeG).
+query attacker(probeE).
+
+(* 2. injective agreement, both directions, binding identities *)
+query a: bitstring, b: bitstring, km: bitstring, t: bitstring;
+  inj-event(GWCommit(a, b, km, t))  ==> inj-event(ECURunning(b, a, km, t)).
+query a: bitstring, b: bitstring, km: bitstring, t: bitstring;
+  inj-event(ECUCommit(a, b, km, t)) ==> inj-event(GWCommit(b, a, km, t)).
+
+(* ================= Gateway (initiator) ================= *)
+let Gateway(kid: bitstring, self: bitstring, peer: bitstring) =
+  new x: exponent;
+  new dkG: skey;
+  new nG: bitstring;
+  let X   = exp(g, x) in
+  let ekG = pk(dkG) in
+  out(c, (suite, nG, X, ekG));
+  in(c, (nE: bitstring, Y: G, ct: bitstring, macE: bitstring));
+  let ss_cl = exp(Y, x) in
+  let ss_pq = adec(ct, dkG) in
+  let tau = hash((suite, nG, Gtob(X), pktob(ekG), nE, Gtob(Y), ct)) in
+  let km  = kdf(kid, (Gtob(ss_cl), ss_pq), tau) in
+  let kc  = kdf(km, lconf, lconf) in
+  if macE = mac(kc, (ecuTag, tau)) then
+    event GWCommit(self, peer, km, tau);
+    let ksecoc = kdf(km, lsecoc, lsecoc) in
+    new rG: bitstring;
+    out(c, mac(kc, (gwTag, tau)));
+    out(c, senc(probeG, ksecoc, rG)).
+
+(* ================= ECU (responder) ================= *)
+let ECU(kid: bitstring, self: bitstring, peer: bitstring) =
+  in(c, (suite2: bitstring, nG: bitstring, X: G, ekG: pkey));
+  if suite2 = suite then          (* ECU checks the offered suite, mirroring the spec *)
+  new y: exponent;
+  new sspq: bitstring;
+  new nE: bitstring;
+  let Y     = exp(g, y) in
+  let ss_cl = exp(X, y) in
+  let ct    = aenc(sspq, ekG) in
+  let tau   = hash((suite2, nG, Gtob(X), pktob(ekG), nE, Gtob(Y), ct)) in
+  let km    = kdf(kid, (Gtob(ss_cl), sspq), tau) in
+  let kc    = kdf(km, lconf, lconf) in
+  event ECURunning(self, peer, km, tau);
+  out(c, (nE, Y, ct, mac(kc, (ecuTag, tau))));
+  in(c, macG: bitstring);
+  if macG = mac(kc, (gwTag, tau)) then
+    event ECUCommit(self, peer, km, tau);
+    let ksecoc = kdf(km, lsecoc, lsecoc) in
+    new rE: bitstring;
+    out(c, senc(probeE, ksecoc, rE)).
+
+(* ================= main ================= *)
+process
+  new kid: bitstring;
+  ( !Gateway(kid, gwId, ecuId) | !ECU(kid, ecuId, gwId) )

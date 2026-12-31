@@ -1,6 +1,6 @@
 # HPQC-KE/768: A Hybrid Post-Quantum Key Exchange Protocol for AUTOSAR SecOC over CAN FD
 
-**Status:** Draft (rev. 3) — ready for formal-verification log insertion
+Status: v1.0 — symbolic verification complete (Tamarin 7/7, ProVerif 4/4); archived on Zenodo.
 **Author:** Max Gecse — BlackAnalytica Research (independent researcher), blackanalytica.com
 **Contact:** ietf@blackanalytica.com · ORCID 0009-0008-3294-1119 · github.com/gecsemax
 **Artifacts:** `hpqc_ke_768.spthy` (Tamarin), `hpqc_ke_768.pv` (ProVerif), `Makefile`

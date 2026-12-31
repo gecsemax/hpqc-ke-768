@@ -1,3 +1,4 @@
+[![DOI](https://zenodo.org/badge/github/1519477685.svg)](https://doi.org/10.5281/zenodo.25836080)
 # HPQC-KE/768 — Hybrid Post-Quantum Key Exchange for AUTOSAR SecOC over CAN FD
 
 A hybrid post-quantum key-exchange protocol for in-vehicle authentication (AUTOSAR SecOC)

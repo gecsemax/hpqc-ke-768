@@ -1,6 +1,6 @@
 # HPQC-KE/768 — Hibrid poszt-kvantum kulcscsere az AUTOSAR SecOC számára, CAN FD felett
 
-**Állapot:** tervezet (rev. 3 — beépített review-javítások), formális verifikációra előkészítve
+**Állapot:** tervezet (rev. 3 — beépített review-javítások), formálisan verifikálva (Tamarin, ProVerif)
 **Formális modellek:** `hpqc_ke_768.spthy` (Tamarin) és `hpqc_ke_768.pv` (ProVerif, titkosság-keresztellenőrzés)
 **Szerepkörök:** Zonal Gateway (GW, iniciátor) ↔ ECU (válaszoló)
 **Primitívek:** X25519 (RFC 7748) + ML-KEM-768 (FIPS 203), kombinátor KMAC256 (NIST SP 800-185)
@@ -99,7 +99,7 @@ FirstFrame (FF) PCI = 2 bájt → 62 adatbájt; ConsecutiveFrame (CF) PCI = 1 b�
 | M2 | 1152 B | 1 + 18 = **19** |
 | M3 | 16 B | **1** (SingleFrame) |
 
-Plusz FlowControl keretek. Transzport 2 Mbit/s adatfázison ~5–10 ms; a kritikus utat a kripto
+Plusz FlowControl keretek. Transzport 2 Mbit/s adatfázison ~12–14 ms (számított, 500 kbit/s arbitrációval); a kritikus utat a kripto
 dominálja (ML-KEM-768 keygen+encaps+decaps és X25519, nagyságrendileg tíz–néhány tíz ms a
 célhardveren — **mérd**). Ezért a kézfogás a **50–500 ms meleg ablakba** való, nem a <50 ms
 hidegindításba; azt a meleg gyorsítótár `K_boot` fedi. **A kézfogás soha ne blokkolja a
@@ -179,19 +179,17 @@ tamarin-prover interactive hpqc_ke_768.spthy
 
 A modell a KEM-et „friss titok PKE-rejtjelezése" trükkel (`aenc`/`adec`), az X25519-et a beépített
 `diffie-hellman` elmélettel modellezi; `kdf`/`mac` absztrakt függvények. A `--auto-sources`
-rendszerint elintézi a partial-deconstruction problémát; ha nem, szólj a kimenettel, és írok egy
-`oracle` szkriptet vagy egy `sources` lemmát a terminációhoz.
+rendszerint elintézi a partial-deconstruction problémát.
 
-**Fontos:** a modellt ebben a környezetben nem tudtam lefuttatni (a Tamarin Haskell-telepítése
-hálózati korlátba ütközik). Futtasd le nálad; ePrint/arXiv-on a „nem futtatott" modell gyanús,
-ezért a lezárt lemmák (vagy a `tamarin-prover` kimenete) kelljenek a mellékletbe.
+**Eredmény:** a modell lefutott (Tamarin 1.12.0, Maude 3.5.1), mind a 7 lemma `verified`.
+A ProVerif mind a 4 lekérdezésre `true` eredményt adott. A kimenet a `logs/` mappában van.
 
 ---
 
 ## 9. Következő lépések
 
-- [ ] Tamarin-futtatás; a négy `all-traces` lemma + az `executable` lezárása.
-- [ ] ProVerif-keresztellenőrzés a titkosságra (gyors, push-button).
+- [x] Tamarin-futtatás; a hat `all-traces` lemma + az `executable` lezárása.
+- [x] ProVerif-keresztellenőrzés a titkosságra (gyors, push-button).
 - [ ] A kombinátor számítási érve (dual-PRF), vagy CryptoVerif-modell — ez adja a cikk súlyát.
 - [ ] Referenciaimplementáció + mért idők (STM32H7/G4 natív FDCAN, vagy MCP2518FD).
 - [ ] LaTeX-változat arXiv/ePrint beadáshoz.

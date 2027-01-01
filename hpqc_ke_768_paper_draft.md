@@ -119,7 +119,7 @@ ISO 15765-2 over 64-byte CAN FD frames: FirstFrame PCI = 2 B (62 data bytes); Co
 | M2 | `N_E(16) ‖ Y(32) ‖ ct(1088) ‖ MAC_E(16)` | 1152 B | 1 FF + 18 CF = 19 |
 | M3 | `MAC_G(16)` | 16 B | 1 SingleFrame = 1 |
 
-At a 2 Mbit/s data phase, raw transport is ≈5–10 ms (excluding FlowControl jitter). Cryptographic
+At a 2 Mbit/s data phase, raw transport is ≈12–14 ms (calculated, 500 kbit/s arbitration phase, excluding FlowControl jitter). Cryptographic
 execution (ML-KEM-768 keygen/encaps/decaps and X25519) dominates the critical path, so the handshake
 is scheduled in the 50–500 ms warm window; cold boot (<50 ms) relies on a cached `K_boot`, and the
 handshake never blocks safety-critical CAN traffic. **On-target figures are order-of-magnitude;

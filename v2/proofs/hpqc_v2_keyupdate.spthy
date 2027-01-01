@@ -1,0 +1,61 @@
+/*
+  HPQC-KE/768 v2 -- identity-key (K_ID) provisioning and ECU replacement
+
+  The OEM backend shares a device key K_DEV with every ECU/GW HSM. It issues a wrapped
+  K_ID to both ends of a pair, labelled with a version counter kvn. A device installs a
+  blob only if kvn is strictly larger than the one it holds. The attacker controls the
+  workshop tool, the bus and every blob.
+
+  Run: tamarin-prover --prove hpqc_v2_keyupdate.spthy
+*/
+theory HPQC_v2_KeyUpdate
+begin
+
+builtins: natural-numbers
+functions: kmac/2, wrap/2, unwrap/2
+equations: unwrap(wrap(m,k),k) = m
+
+rule Device: [ Fr(~kdev) ] --[ Dev($D) ]-> [ !DevKey($D,~kdev) ]
+restriction OneDev: "All d #i #j. Dev(d)@i & Dev(d)@j ==> #i = #j"
+rule Reveal_Dev: [ !DevKey($D,k) ] --[ RevealDev($D) ]-> [ Out(k) ]
+
+/* device starts a slot for a peer at counter 1 (nothing installed) */
+rule Slot: [ !DevKey($D,k), Fr(~s) ] --[ Slot($D,$P) ]-> [ Cur(~s,$D,$P,%1) ]
+restriction OneSlot: "All d p #i #j. Slot(d,p)@i & Slot(d,p)@j ==> #i = #j"
+
+/* backend: fresh K_ID for the pair, any counter value it likes */
+rule Issue:
+  let hg = <$G,$E,%n,~r>   he = <$E,$G,%n,~r> in
+    [ !DevKey($G,kg), !DevKey($E,ke), Fr(~kid), Fr(~r), In(%n) ]
+  --[ Issue($G,$E,%n,~kid) ]->
+    [ Out(<hg, wrap(~kid, kmac(kg,hg)), kmac(kmac(kg,hg),<'tag',wrap(~kid, kmac(kg,hg))>)>)
+    , Out(<he, wrap(~kid, kmac(ke,he)), kmac(kmac(ke,he),<'tag',wrap(~kid, kmac(ke,he))>)>) ]
+
+/* device: authenticate the blob, then check the counter, replace, ERASE the old key */
+rule Authenticate:
+  let hd = <$D,$P,%n,r> in
+    [ !DevKey($D,k)
+    , In(<hd, wrap(kid, kmac(k,hd)), kmac(kmac(k,hd),<'tag',wrap(kid, kmac(k,hd))>)>) ]
+  --[ Authentic($D,$P,%n,kid) ]->
+    [ Valid($D,$P,%n,kid) ]
+rule Install:
+    [ Valid($D,$P,%n,kid)[-], Cur(~s,$D,$P,%m)[+] ]
+  --[ Install($D,$P,%n,kid), InSlot(~s,%n,kid), Less(%m,%n) ]->
+    [ Cur(~s,$D,$P,%n) ]
+restriction Less: "All x y #i. Less(x,y)@i ==> x << y"
+
+lemma exec: exists-trace
+  "Ex g e n k #i #j. Install(g,e,n,k)@i & Install(e,g,n,k)@j & not (Ex d #r. RevealDev(d)@r)"
+
+/* a device only ever accepts a key the backend issued for exactly this pair and version */
+lemma authentic:
+  "All d p n k #i. Install(d,p,n,k)@i
+     ==> (Ex #j. Issue(d,p,n,k)@j & #j < #i) | (Ex #j. Issue(p,d,n,k)@j & #j < #i)
+       | (Ex #r. RevealDev(d)@r & #r < #i)"
+
+lemma kid_secret:
+  "All g e n k #i. Issue(g,e,n,k)@i & not (Ex #r. RevealDev(g)@r) & not (Ex #r. RevealDev(e)@r)
+     ==> not (Ex #j. K(k)@j)"
+
+/* anti-rollback is proved separately in hpqc_v2_counter.spthy */
+end

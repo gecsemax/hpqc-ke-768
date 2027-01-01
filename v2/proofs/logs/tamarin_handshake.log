@@ -1,0 +1,3297 @@
+theory HPQC_KE_768_v2 begin
+
+// Function signature and definition of the equational theory E
+
+builtins: diffie-hellman
+functions: adec/2, aenc/2, comb/2, fst/1, h/1, kmac/3, pair/2, pk/1,
+           snd/1
+equations:
+    adec(aenc(x.1, pk(x.2)), x.2) = x.1,
+    fst(<x.1, x.2>) = x.1,
+    snd(<x.1, x.2>) = x.2
+
+
+
+
+
+
+
+
+
+
+
+rule (modulo E) Provision:
+   [ Fr( ~kid ), Fr( ~kvn ) ]
+  --[ Provision( $GW, $ECU, ~kvn ) ]->
+   [ !KID( $GW, $ECU, ~kvn, ~kid ), Out( ~kvn ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Reveal_KID:
+   [ !KID( $GW, $ECU, kvn, kid ) ]
+  --[ RevealKID( $GW, $ECU, kvn ) ]->
+   [ Out( kid ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Cap_Strong:
+   [ ] --[ Cap( $ECU, 'strong' ) ]-> [ !Capability( $ECU, 'strong' ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Cap_Weak:
+   [ ] --[ Cap( $ECU, 'weak' ) ]-> [ !Capability( $ECU, 'weak' ) ]
+
+  /* has exactly the trivial AC variant */
+
+restriction OneCap:
+  "∀ e a b #i #j. ((Cap( e, a ) @ #i) ∧ (Cap( e, b ) @ #j)) ⇒ (a = b)"
+  // safety formula
+
+rule (modulo E) GW_1:
+   [ !KID( $GW, $ECU, kvn, kid ), Fr( ~x ), Fr( ~dk ), Fr( ~nG ) ]
+  --[ Offer( $offer ) ]->
+   [
+   Out( <<'v2', 'M1', $offer, kvn, ~nG, 'g'^~x, pk(~dk)>, 
+         kmac(kid, <$GW, $ECU, 'v2', 'M1', $offer, kvn, ~nG, 'g'^~x, pk(~dk)>,
+              'mac1')
+        >
+   ),
+   GW1( $GW, $ECU, kvn, kid, ~x, ~dk,
+        <'v2', 'M1', $offer, kvn, ~nG, 'g'^~x, pk(~dk)>, $offer
+   )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+restriction Offers:
+  "∀ o #i. (Offer( o ) @ #i) ⇒ ((o = 'strong') ∨ (o = 'both'))"
+  // safety formula
+
+rule (modulo E) ECU_1_strong:
+   [
+   !KID( $GW, $ECU, kvn, kid ), !Capability( $ECU, 'strong' ),
+   In( <<'v2', 'M1', offer, kvn, nG, X, ek>, 
+        kmac(kid, <$GW, $ECU, 'v2', 'M1', offer, kvn, nG, X, ek>, 'mac1')>
+   ),
+   Fr( ~y ), Fr( ~sspq ), Fr( ~nE )
+   ]
+  --[
+  ECU_Running( $ECU, $GW, kvn, offer, 'strong',
+               comb(kmac(kid,
+                         h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 'strong', 
+                            kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                         'auth'),
+                    kmac(h(<~sspq, X^~y, 'g'^~y, X, 'xwing'>),
+                         h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 'strong', 
+                            kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                         'kem')),
+               h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 'strong', 
+                  kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+  ),
+  Offer( offer )
+  ]->
+   [
+   Out( <<'v2', 'M2', 'strong', kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>, 
+         kmac(kmac(comb(kmac(kid,
+                             h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 'strong', 
+                                kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                             'auth'),
+                        kmac(h(<~sspq, X^~y, 'g'^~y, X, 'xwing'>),
+                             h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 'strong', 
+                                kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                             'kem')),
+                   'conf', 'child'),
+              <'ECU', 
+               h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 'strong', 
+                  kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+              >,
+              'kc')
+        >
+   ),
+   ECU1( $ECU, $GW, kvn, offer, 'strong',
+         comb(kmac(kid,
+                   h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 'strong', 
+                      kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                   'auth'),
+              kmac(h(<~sspq, X^~y, 'g'^~y, X, 'xwing'>),
+                   h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 'strong', 
+                      kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                   'kem')),
+         h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 'strong', 
+            kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+   ),
+   !Eph( h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 
+            'strong', kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+         ~y, ~sspq
+   )
+   ]
+
+  /*
+  rule (modulo AC) ECU_1_strong:
+     [
+     !KID( $GW, $ECU, kvn, kid ), !Capability( $ECU, 'strong' ),
+     In( <<'v2', 'M1', offer, kvn, nG, X, ek>, 
+          kmac(kid, <$GW, $ECU, 'v2', 'M1', offer, kvn, nG, X, ek>, 'mac1')>
+     ),
+     Fr( ~y ), Fr( ~sspq ), Fr( ~nE )
+     ]
+    --[
+    ECU_Running( $ECU, $GW, kvn, offer, 'strong',
+                 comb(kmac(kid,
+                           h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 'strong', 
+                              kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                           'auth'),
+                      kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                           h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 'strong', 
+                              kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                           'kem')),
+                 h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 'strong', 
+                    kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+    ),
+    Offer( offer )
+    ]->
+     [
+     Out( <<'v2', 'M2', 'strong', kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>, 
+           kmac(kmac(comb(kmac(kid,
+                               h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 'strong', 
+                                  kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                               'auth'),
+                          kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                               h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 'strong', 
+                                  kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                               'kem')),
+                     'conf', 'child'),
+                <'ECU', 
+                 h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 'strong', 
+                    kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+                >,
+                'kc')
+          >
+     ),
+     ECU1( $ECU, $GW, kvn, offer, 'strong',
+           comb(kmac(kid,
+                     h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 'strong', 
+                        kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                     'auth'),
+                kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                     h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 'strong', 
+                        kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                     'kem')),
+           h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 'strong', 
+              kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+     ),
+     !Eph( h(<$GW, $ECU, <'v2', 'M1', offer, kvn, nG, X, ek>, 'v2', 'M2', 
+              'strong', kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+           ~y, ~sspq
+     )
+     ]
+    variants (modulo AC)
+    1. ~y    = ~y.22
+       X     = X.23
+       z     = X.23^~y.22
+    
+    2. ~y    = ~y.35
+       X     = z.49^inv(~y.35)
+       z     = z.49
+    
+    3. ~y    = ~y.358
+       X     = x.709^x.710
+       z     = x.709^(~y.358*x.710)
+    
+    4. ~y    = ~y.359
+       X     = x.711^inv((~y.359*x.712))
+       z     = x.711^inv(x.712)
+    
+    5. ~y    = ~y.359
+       X     = x.711^(x.712*inv(~y.359))
+       z     = x.711^x.712
+    
+    6. ~y    = ~y.360
+       X     = x.712^(x.713*inv((~y.360*x.714)))
+       z     = x.712^(x.713*inv(x.714))
+    
+    7. X     = DH_neutral
+       z     = DH_neutral
+  */
+
+rule (modulo E) Break_X25519:
+   [ !Eph( tau, y, sspq ) ] --[ BreakDH( tau ) ]-> [ Out( y ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Break_MLKEM:
+   [ !Eph( tau, y, sspq ) ] --[ BreakKEM( tau ) ]-> [ Out( sspq ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) ECU_1_weak:
+   [
+   !KID( $GW, $ECU, kvn, kid ), !Capability( $ECU, 'weak' ),
+   In( <<'v2', 'M1', 'both', kvn, nG, X, ek>, 
+        kmac(kid, <$GW, $ECU, 'v2', 'M1', 'both', kvn, nG, X, ek>, 'mac1')>
+   ),
+   Fr( ~ssw ), Fr( ~nE )
+   ]
+  --[
+  ECU_Running( $ECU, $GW, kvn, 'both', 'weak',
+               comb(kmac(kid,
+                         h(<$GW, $ECU, <'v2', 'M1', 'both', kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                            kvn, ~nE, 'none', ~ssw>),
+                         'auth'),
+                    kmac(~ssw,
+                         h(<$GW, $ECU, <'v2', 'M1', 'both', kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                            kvn, ~nE, 'none', ~ssw>),
+                         'kem')),
+               h(<$GW, $ECU, <'v2', 'M1', 'both', kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                  kvn, ~nE, 'none', ~ssw>)
+  )
+  ]->
+   [
+   Out( <<'v2', 'M2', 'weak', kvn, ~nE, 'none', ~ssw>, 
+         kmac(kmac(comb(kmac(kid,
+                             h(<$GW, $ECU, <'v2', 'M1', 'both', kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                                kvn, ~nE, 'none', ~ssw>),
+                             'auth'),
+                        kmac(~ssw,
+                             h(<$GW, $ECU, <'v2', 'M1', 'both', kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                                kvn, ~nE, 'none', ~ssw>),
+                             'kem')),
+                   'conf', 'child'),
+              <'ECU', 
+               h(<$GW, $ECU, <'v2', 'M1', 'both', kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                  kvn, ~nE, 'none', ~ssw>)
+              >,
+              'kc')
+        >
+   ),
+   ECU1( $ECU, $GW, kvn, 'both', 'weak',
+         comb(kmac(kid,
+                   h(<$GW, $ECU, <'v2', 'M1', 'both', kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                      kvn, ~nE, 'none', ~ssw>),
+                   'auth'),
+              kmac(~ssw,
+                   h(<$GW, $ECU, <'v2', 'M1', 'both', kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                      kvn, ~nE, 'none', ~ssw>),
+                   'kem')),
+         h(<$GW, $ECU, <'v2', 'M1', 'both', kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+            kvn, ~nE, 'none', ~ssw>)
+   )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) GW_2_strong:
+   [
+   GW1( $GW, $ECU, kvn, kid, ~x, ~dk, m1, offer ),
+   In( <<'v2', 'M2', 'strong', kvn, nE, Y, ct>, macE> )
+   ]
+  --[
+  Eq( macE,
+      kmac(kmac(comb(kmac(kid,
+                          h(<$GW, $ECU, m1, 'v2', 'M2', 'strong', kvn, nE, Y, ct>), 'auth'),
+                     kmac(h(<adec(ct, ~dk), Y^~x, Y, 'g'^~x, 'xwing'>),
+                          h(<$GW, $ECU, m1, 'v2', 'M2', 'strong', kvn, nE, Y, ct>), 'kem')),
+                'conf', 'child'),
+           <'ECU', h(<$GW, $ECU, m1, 'v2', 'M2', 'strong', kvn, nE, Y, ct>)>, 'kc')
+  ),
+  GW_Commit( $GW, $ECU, kvn, offer, 'strong',
+             comb(kmac(kid, h(<$GW, $ECU, m1, 'v2', 'M2', 'strong', kvn, nE, Y, ct>),
+                       'auth'),
+                  kmac(h(<adec(ct, ~dk), Y^~x, Y, 'g'^~x, 'xwing'>),
+                       h(<$GW, $ECU, m1, 'v2', 'M2', 'strong', kvn, nE, Y, ct>), 'kem')),
+             h(<$GW, $ECU, m1, 'v2', 'M2', 'strong', kvn, nE, Y, ct>)
+  )
+  ]->
+   [
+   Out( <'v2', 'M3', kvn, 
+         kmac(kmac(comb(kmac(kid,
+                             h(<$GW, $ECU, m1, 'v2', 'M2', 'strong', kvn, nE, Y, ct>), 'auth'),
+                        kmac(h(<adec(ct, ~dk), Y^~x, Y, 'g'^~x, 'xwing'>),
+                             h(<$GW, $ECU, m1, 'v2', 'M2', 'strong', kvn, nE, Y, ct>), 'kem')),
+                   'conf', 'child'),
+              <'GW', h(<$GW, $ECU, m1, 'v2', 'M2', 'strong', kvn, nE, Y, ct>)>, 'kc')
+        >
+   )
+   ]
+
+  /*
+  rule (modulo AC) GW_2_strong:
+     [
+     GW1( $GW, $ECU, kvn, kid, ~x, ~dk, m1, offer ),
+     In( <<'v2', 'M2', 'strong', kvn, nE, Y, ct>, macE> )
+     ]
+    --[
+    Eq( macE,
+        kmac(kmac(comb(kmac(kid,
+                            h(<$GW, $ECU, m1, 'v2', 'M2', 'strong', kvn, nE, Y, ct>), 'auth'),
+                       kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                            h(<$GW, $ECU, m1, 'v2', 'M2', 'strong', kvn, nE, Y, ct>), 'kem')),
+                  'conf', 'child'),
+             <'ECU', h(<$GW, $ECU, m1, 'v2', 'M2', 'strong', kvn, nE, Y, ct>)>, 'kc')
+    ),
+    GW_Commit( $GW, $ECU, kvn, offer, 'strong',
+               comb(kmac(kid, h(<$GW, $ECU, m1, 'v2', 'M2', 'strong', kvn, nE, Y, ct>),
+                         'auth'),
+                    kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                         h(<$GW, $ECU, m1, 'v2', 'M2', 'strong', kvn, nE, Y, ct>), 'kem')),
+               h(<$GW, $ECU, m1, 'v2', 'M2', 'strong', kvn, nE, Y, ct>)
+    )
+    ]->
+     [
+     Out( <'v2', 'M3', kvn, 
+           kmac(kmac(comb(kmac(kid,
+                               h(<$GW, $ECU, m1, 'v2', 'M2', 'strong', kvn, nE, Y, ct>), 'auth'),
+                          kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                               h(<$GW, $ECU, m1, 'v2', 'M2', 'strong', kvn, nE, Y, ct>), 'kem')),
+                     'conf', 'child'),
+                <'GW', h(<$GW, $ECU, m1, 'v2', 'M2', 'strong', kvn, nE, Y, ct>)>, 'kc')
+          >
+     )
+     ]
+    variants (modulo AC)
+     1. ~dk   = ~dk.24
+        ~x    = ~x.25
+        Y     = Y.26
+        ct    = ct.27
+        z     = adec(ct.27, ~dk.24)
+        z.1   = Y.26^~x.25
+    
+     2. ~dk   = ~dk.24
+        Y     = DH_neutral
+        ct    = ct.27
+        z     = adec(ct.27, ~dk.24)
+        z.1   = DH_neutral
+    
+     3. ~dk   = ~dk.36
+        ~x    = ~x.37
+        Y     = Y.38
+        ct    = aenc(z.51, pk(~dk.36))
+        z     = z.51
+        z.1   = Y.38^~x.37
+    
+     4. ~dk   = ~dk.36
+        Y     = DH_neutral
+        ct    = aenc(z.51, pk(~dk.36))
+        z     = z.51
+        z.1   = DH_neutral
+    
+     5. ~dk   = ~dk.37
+        ~x    = ~x.38
+        Y     = z.53^inv(~x.38)
+        ct    = ct.40
+        z     = adec(ct.40, ~dk.37)
+        z.1   = z.53
+    
+     6. ~dk   = ~dk.37
+        ~x    = ~x.38
+        Y     = z.53^inv(~x.38)
+        ct    = aenc(z.52, pk(~dk.37))
+        z     = z.52
+        z.1   = z.53
+    
+     7. ~dk   = ~dk.418
+        ~x    = ~x.419
+        Y     = x.831^x.832
+        ct    = ct.421
+        z     = adec(ct.421, ~dk.418)
+        z.1   = x.831^(~x.419*x.832)
+    
+     8. ~dk   = ~dk.419
+        ~x    = ~x.420
+        Y     = x.833^inv((~x.420*x.834))
+        ct    = ct.422
+        z     = adec(ct.422, ~dk.419)
+        z.1   = x.833^inv(x.834)
+    
+     9. ~dk   = ~dk.419
+        ~x    = ~x.420
+        Y     = x.833^(x.834*inv(~x.420))
+        ct    = ct.422
+        z     = adec(ct.422, ~dk.419)
+        z.1   = x.833^x.834
+    
+    10. ~dk   = ~dk.420
+        ~x    = ~x.421
+        Y     = x.834^(x.835*inv((~x.421*x.836)))
+        ct    = ct.423
+        z     = adec(ct.423, ~dk.420)
+        z.1   = x.834^(x.835*inv(x.836))
+    
+    11. ~dk   = ~dk.420
+        ~x    = ~x.421
+        Y     = x.835^x.836
+        ct    = aenc(z.435, pk(~dk.420))
+        z     = z.435
+        z.1   = x.835^(~x.421*x.836)
+    
+    12. ~dk   = ~dk.420
+        ~x    = ~x.421
+        Y     = x.835^inv((~x.421*x.836))
+        ct    = aenc(z.435, pk(~dk.420))
+        z     = z.435
+        z.1   = x.835^inv(x.836)
+    
+    13. ~dk   = ~dk.420
+        ~x    = ~x.421
+        Y     = x.835^(x.836*inv(~x.421))
+        ct    = aenc(z.435, pk(~dk.420))
+        z     = z.435
+        z.1   = x.835^x.836
+    
+    14. ~dk   = ~dk.421
+        ~x    = ~x.422
+        Y     = x.836^(x.837*inv((~x.422*x.838)))
+        ct    = aenc(z.436, pk(~dk.421))
+        z     = z.436
+        z.1   = x.836^(x.837*inv(x.838))
+  */
+
+rule (modulo E) GW_2_weak:
+   [
+   GW1( $GW, $ECU, kvn, kid, ~x, ~dk, m1, 'both' ),
+   In( <<'v2', 'M2', 'weak', kvn, nE, 'none', ssw>, macE> )
+   ]
+  --[
+  Eq( macE,
+      kmac(kmac(comb(kmac(kid,
+                          h(<$GW, $ECU, m1, 'v2', 'M2', 'weak', kvn, nE, 'none', ssw>), 'auth'),
+                     kmac(ssw, h(<$GW, $ECU, m1, 'v2', 'M2', 'weak', kvn, nE, 'none', ssw>),
+                          'kem')),
+                'conf', 'child'),
+           <'ECU', h(<$GW, $ECU, m1, 'v2', 'M2', 'weak', kvn, nE, 'none', ssw>)>,
+           'kc')
+  ),
+  GW_Commit( $GW, $ECU, kvn, 'both', 'weak',
+             comb(kmac(kid,
+                       h(<$GW, $ECU, m1, 'v2', 'M2', 'weak', kvn, nE, 'none', ssw>), 'auth'),
+                  kmac(ssw, h(<$GW, $ECU, m1, 'v2', 'M2', 'weak', kvn, nE, 'none', ssw>),
+                       'kem')),
+             h(<$GW, $ECU, m1, 'v2', 'M2', 'weak', kvn, nE, 'none', ssw>)
+  )
+  ]->
+   [
+   Out( <'v2', 'M3', kvn, 
+         kmac(kmac(comb(kmac(kid,
+                             h(<$GW, $ECU, m1, 'v2', 'M2', 'weak', kvn, nE, 'none', ssw>), 'auth'),
+                        kmac(ssw, h(<$GW, $ECU, m1, 'v2', 'M2', 'weak', kvn, nE, 'none', ssw>),
+                             'kem')),
+                   'conf', 'child'),
+              <'GW', h(<$GW, $ECU, m1, 'v2', 'M2', 'weak', kvn, nE, 'none', ssw>)>,
+              'kc')
+        >
+   )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) ECU_2:
+   [
+   ECU1( $ECU, $GW, kvn, offer, suite, km, tau ),
+   In( <'v2', 'M3', kvn, macG> )
+   ]
+  --[
+  Eq( macG, kmac(kmac(km, 'conf', 'child'), <'GW', tau>, 'kc') ),
+  ECU_Commit( $ECU, $GW, kvn, offer, suite, km, tau )
+  ]->
+   [ ]
+
+  /* has exactly the trivial AC variant */
+
+restriction Equality:
+  "∀ a b #i. (Eq( a, b ) @ #i) ⇒ (a = b)"
+  // safety formula
+
+lemma exec_strong:
+  exists-trace
+  "∃ g e v k t #i #j.
+    ((GW_Commit( g, e, v, 'both', 'strong', k, t ) @ #i) ∧
+     (ECU_Commit( e, g, v, 'both', 'strong', k, t ) @ #j)) ∧
+    (¬(∃ a b c #r. RevealKID( a, b, c ) @ #r))"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ g e v k t #i #j.
+  (GW_Commit( g, e, v, 'both', 'strong', k, t ) @ #i) ∧
+  (ECU_Commit( e, g, v, 'both', 'strong', k, t ) @ #j)
+ ∧
+  ∀ a b c #r. (RevealKID( a, b, c ) @ #r) ⇒ ⊥"
+*/
+simplify
+solve( ECU1( $ECU, $GW, v, 'both', 'strong', k, t ) ▶₀ #j )
+  case ECU_1_strong
+  solve( GW_Commit( $GW, $ECU, ~kvn, 'both', 'strong',
+                    comb(kmac(~kid,
+                              h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                              'auth'),
+                         kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                              h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                              'kem')),
+                    h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                       'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+         ) @ #i )
+    case GW_2_strong
+    solve( GW1( $GW, $ECU, ~kvn, ~kid, ~x, ~dk,
+                <'v2', 'M1', 'both', ~kvn, nG, 'g'^~x, pk(~dk)>, 'both'
+           ) ▶₀ #i )
+      case GW_1
+      solve( !KU( ~kvn ) @ #vk.9 )
+        case GW_1
+        solve( ($offer = 'strong')  ∥ ($offer = 'both') )
+          case case_1
+          solve( !KU( ~nE ) @ #vk.28 )
+            case ECU_1_strong
+            solve( !KU( ~nG ) @ #vk.21 )
+              case GW_1
+              solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                              h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                                 'v2', 'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))
+                                                >),
+                                              'auth'),
+                                         kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                              h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                                 'v2', 'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))
+                                                >),
+                                              'kem')),
+                                    'conf', 'child'),
+                               <'GW', 
+                                h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                   'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>)
+                               >,
+                               'kc')
+                     ) @ #vk.19 )
+                case GW_2_strong
+                solve( !KU( kmac(~kid,
+                                 <$GW, $ECU, 'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'mac1')
+                       ) @ #vk.26 )
+                  case GW_1
+                  solve( !KU( 'g'^~x ) @ #vk.25 )
+                    case GW_1
+                    solve( !KU( pk(~dk) ) @ #vk.26 )
+                      case GW_1
+                      solve( !KU( 'g'^~y ) @ #vk.30 )
+                        case ECU_1_strong
+                        solve( !KU( aenc(~sspq, pk(~dk)) ) @ #vk.31 )
+                          case ECU_1_strong
+                          solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                                          h(<$GW, $ECU, 
+                                                             <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)
+                                                             >, 
+                                                             'v2', 'M2', 'strong', ~kvn, ~nE, 'g'^~y, 
+                                                             aenc(~sspq, pk(~dk))>),
+                                                          'auth'),
+                                                     kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                                          h(<$GW, $ECU, 
+                                                             <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)
+                                                             >, 
+                                                             'v2', 'M2', 'strong', ~kvn, ~nE, 'g'^~y, 
+                                                             aenc(~sspq, pk(~dk))>),
+                                                          'kem')),
+                                                'conf', 'child'),
+                                           <'ECU', 
+                                            h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                               'v2', 'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>)
+                                           >,
+                                           'kc')
+                                 ) @ #vk.32 )
+                            case ECU_1_strong
+                            SOLVED // trace found
+                          qed
+                        qed
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma exec_weak:
+  exists-trace
+  "∃ g e v k t #i #j.
+    ((GW_Commit( g, e, v, 'both', 'weak', k, t ) @ #i) ∧
+     (ECU_Commit( e, g, v, 'both', 'weak', k, t ) @ #j)) ∧
+    (¬(∃ a b c #r. RevealKID( a, b, c ) @ #r))"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ g e v k t #i #j.
+  (GW_Commit( g, e, v, 'both', 'weak', k, t ) @ #i) ∧
+  (ECU_Commit( e, g, v, 'both', 'weak', k, t ) @ #j)
+ ∧
+  ∀ a b c #r. (RevealKID( a, b, c ) @ #r) ⇒ ⊥"
+*/
+simplify
+solve( ECU1( $ECU, $GW, v, 'both', 'weak', k, t ) ▶₀ #j )
+  case ECU_1_weak
+  solve( GW_Commit( $GW, $ECU, ~kvn, 'both', 'weak',
+                    comb(kmac(~kid,
+                              h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                                 ~kvn, ~nE, 'none', ~ssw>),
+                              'auth'),
+                         kmac(~ssw,
+                              h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                                 ~kvn, ~nE, 'none', ~ssw>),
+                              'kem')),
+                    h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                       ~kvn, ~nE, 'none', ~ssw>)
+         ) @ #i )
+    case GW_2_weak
+    solve( GW1( $GW, $ECU, ~kvn, ~kid, ~x, ~dk,
+                <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'both'
+           ) ▶₀ #i )
+      case GW_1
+      solve( !KU( ~kvn ) @ #vk.9 )
+        case GW_1
+        solve( ($offer = 'strong')  ∥ ($offer = 'both') )
+          case case_1
+          solve( !KU( ~nE ) @ #vk.28 )
+            case ECU_1_weak
+            solve( !KU( ~ssw ) @ #vk.31 )
+              case ECU_1_weak
+              solve( !KU( ~nG ) @ #vk.23 )
+                case GW_1
+                solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                                h(<$GW, $ECU, 
+                                                   <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                                   'M2', 'weak', ~kvn, ~nE, 'none', ~ssw>),
+                                                'auth'),
+                                           kmac(~ssw,
+                                                h(<$GW, $ECU, 
+                                                   <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                                   'M2', 'weak', ~kvn, ~nE, 'none', ~ssw>),
+                                                'kem')),
+                                      'conf', 'child'),
+                                 <'GW', 
+                                  h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                     'M2', 'weak', ~kvn, ~nE, 'none', ~ssw>)
+                                 >,
+                                 'kc')
+                       ) @ #vk.21 )
+                  case GW_2_weak
+                  solve( !KU( kmac(~kid,
+                                   <$GW, $ECU, 'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'mac1')
+                         ) @ #vk.28 )
+                    case GW_1
+                    solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                                    h(<$GW, $ECU, 
+                                                       <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                                       'v2', 'M2', 'weak', ~kvn, ~nE, 'none', ~ssw>),
+                                                    'auth'),
+                                               kmac(~ssw,
+                                                    h(<$GW, $ECU, 
+                                                       <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                                       'v2', 'M2', 'weak', ~kvn, ~nE, 'none', ~ssw>),
+                                                    'kem')),
+                                          'conf', 'child'),
+                                     <'ECU', 
+                                      h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                         'M2', 'weak', ~kvn, ~nE, 'none', ~ssw>)
+                                     >,
+                                     'kc')
+                           ) @ #vk.32 )
+                      case ECU_1_weak
+                      solve( !KU( 'g'^~x ) @ #vk.28 )
+                        case GW_1
+                        solve( !KU( pk(~dk) ) @ #vk.29 )
+                          case GW_1
+                          SOLVED // trace found
+                        qed
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma secrecy_GW:
+  all-traces
+  "∀ g e v o s k t #i.
+    ((GW_Commit( g, e, v, o, s, k, t ) @ #i) ∧
+     (¬(∃ #r. RevealKID( g, e, v ) @ #r))) ⇒
+    (¬(∃ #j. K( k ) @ #j))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ g e v o s k t #i.
+  (GW_Commit( g, e, v, o, s, k, t ) @ #i)
+ ∧
+  (∀ #r. (RevealKID( g, e, v ) @ #r) ⇒ ⊥) ∧ (∃ #j. (K( k ) @ #j))"
+*/
+simplify
+solve( GW_Commit( g, e, v, o, s, k, t ) @ #i )
+  case GW_2_strong
+  solve( GW1( $GW, $ECU, v, kid, ~x, ~dk, m1, o ) ▶₀ #i )
+    case GW_1
+    solve( ($offer = 'strong')  ∥ ($offer = 'both') )
+      case case_1
+      solve( !KU( comb(kmac(~kid,
+                            h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                               'M2', 'strong', ~kvn, nE, Y, ct>),
+                            'auth'),
+                       kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                            h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                               'M2', 'strong', ~kvn, nE, Y, ct>),
+                            'kem'))
+             ) @ #vk )
+        case c_comb
+        solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                        h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                           'v2', 'M2', 'strong', ~kvn, nE, Y, ct>),
+                                        'auth'),
+                                   kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                        h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                           'v2', 'M2', 'strong', ~kvn, nE, Y, ct>),
+                                        'kem')),
+                              'conf', 'child'),
+                         <'ECU', 
+                          h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                             'M2', 'strong', ~kvn, nE, Y, ct>)
+                         >,
+                         'kc')
+               ) @ #vk.15 )
+          case ECU_1_strong
+          solve( !KU( kmac(~kid,
+                           h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                              'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                           'auth')
+                 ) @ #vk.19 )
+            case c_kmac
+            solve( !KU( ~kid ) @ #vk.30 )
+              case Reveal_KID
+              by contradiction /* from formulas */
+            qed
+          qed
+        next
+          case c_kmac
+          solve( !KU( h(<$GW, $ECU, 
+                         <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 
+                         'strong', ~kvn, nE, Y, ct>)
+                 ) @ #vk.22 )
+            case c_h
+            solve( !KU( kmac(~kid,
+                             h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                'M2', 'strong', ~kvn, nE, Y, ct>),
+                             'auth')
+                   ) @ #vk.21 )
+              case c_kmac
+              solve( !KU( ~kid ) @ #vk.38 )
+                case Reveal_KID
+                by contradiction /* from formulas */
+              qed
+            qed
+          qed
+        qed
+      qed
+    next
+      case case_2
+      solve( !KU( comb(kmac(~kid,
+                            h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                               'M2', 'strong', ~kvn, nE, Y, ct>),
+                            'auth'),
+                       kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                            h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                               'M2', 'strong', ~kvn, nE, Y, ct>),
+                            'kem'))
+             ) @ #vk )
+        case c_comb
+        solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                        h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                           'M2', 'strong', ~kvn, nE, Y, ct>),
+                                        'auth'),
+                                   kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                        h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                           'M2', 'strong', ~kvn, nE, Y, ct>),
+                                        'kem')),
+                              'conf', 'child'),
+                         <'ECU', 
+                          h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                             'M2', 'strong', ~kvn, nE, Y, ct>)
+                         >,
+                         'kc')
+               ) @ #vk.15 )
+          case ECU_1_strong
+          solve( !KU( kmac(~kid,
+                           h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                              'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                           'auth')
+                 ) @ #vk.18 )
+            case c_kmac
+            solve( !KU( ~kid ) @ #vk.31 )
+              case Reveal_KID
+              by contradiction /* from formulas */
+            qed
+          qed
+        next
+          case c_kmac
+          solve( !KU( h(<$GW, $ECU, 
+                         <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 'strong', 
+                         ~kvn, nE, Y, ct>)
+                 ) @ #vk.22 )
+            case c_h
+            solve( !KU( kmac(~kid,
+                             h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                'M2', 'strong', ~kvn, nE, Y, ct>),
+                             'auth')
+                   ) @ #vk.20 )
+              case c_kmac
+              solve( !KU( ~kid ) @ #vk.39 )
+                case Reveal_KID
+                by contradiction /* from formulas */
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+next
+  case GW_2_weak
+  solve( GW1( $GW, $ECU, v, kid, ~x, ~dk, m1, 'both' ) ▶₀ #i )
+    case GW_1
+    solve( !KU( comb(kmac(~kid,
+                          h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                             'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                          'auth'),
+                     kmac(ssw,
+                          h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                             'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                          'kem'))
+           ) @ #vk )
+      case c_comb
+      solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                      h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                         'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                      'auth'),
+                                 kmac(ssw,
+                                      h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                         'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                      'kem')),
+                            'conf', 'child'),
+                       <'ECU', 
+                        h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                           'M2', 'weak', ~kvn, nE, 'none', ssw>)
+                       >,
+                       'kc')
+             ) @ #vk.15 )
+        case ECU_1_weak
+        solve( !KU( kmac(~kid,
+                         h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                            'M2', 'weak', ~kvn, ~nE, 'none', ~ssw>),
+                         'auth')
+               ) @ #vk.18 )
+          case c_kmac
+          solve( !KU( ~kid ) @ #vk.31 )
+            case Reveal_KID
+            by contradiction /* from formulas */
+          qed
+        qed
+      next
+        case c_kmac
+        solve( !KU( h(<$GW, $ECU, 
+                       <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 'weak', 
+                       ~kvn, nE, 'none', ssw>)
+               ) @ #vk.22 )
+          case c_h
+          solve( !KU( kmac(~kid,
+                           h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                              'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                           'auth')
+                 ) @ #vk.20 )
+            case c_kmac
+            solve( !KU( ~kid ) @ #vk.39 )
+              case Reveal_KID
+              by contradiction /* from formulas */
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma secrecy_ECU:
+  all-traces
+  "∀ g e v o s k t #i.
+    ((ECU_Commit( e, g, v, o, s, k, t ) @ #i) ∧
+     (¬(∃ #r. RevealKID( g, e, v ) @ #r))) ⇒
+    (¬(∃ #j. K( k ) @ #j))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ g e v o s k t #i.
+  (ECU_Commit( e, g, v, o, s, k, t ) @ #i)
+ ∧
+  (∀ #r. (RevealKID( g, e, v ) @ #r) ⇒ ⊥) ∧ (∃ #j. (K( k ) @ #j))"
+*/
+simplify
+solve( ECU1( $ECU, $GW, v, o, s, k, t ) ▶₀ #i )
+  case ECU_1_strong
+  solve( (o = 'strong')  ∥ (o = 'both') )
+    case case_1
+    solve( !KU( comb(kmac(~kid,
+                          h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                             'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                          'auth'),
+                     kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                          h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                             'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                          'kem'))
+           ) @ #vk.11 )
+      case c_comb
+      solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                      h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                         'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                                      'auth'),
+                                 kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                                      h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                         'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                                      'kem')),
+                            'conf', 'child'),
+                       <'GW', 
+                        h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                           'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+                       >,
+                       'kc')
+             ) @ #vk.12 )
+        case GW_2_strong
+        solve( !KU( kmac(~kid,
+                         h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                            'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                         'auth')
+               ) @ #vk.24 )
+          case c_kmac
+          solve( !KU( ~kid ) @ #vk.35 )
+            case Reveal_KID
+            by contradiction /* from formulas */
+          qed
+        qed
+      next
+        case c_kmac
+        solve( !KU( h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 
+                       'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+               ) @ #vk.27 )
+          case c_h
+          solve( !KU( kmac(~kid,
+                           <$GW, $ECU, 'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'mac1')
+                 ) @ #vk.25 )
+            case GW_1
+            solve( !KU( kmac(~kid,
+                             h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                             'auth')
+                   ) @ #vk.29 )
+              case c_kmac
+              solve( !KU( ~kid ) @ #vk.43 )
+                case Reveal_KID
+                by contradiction /* from formulas */
+              qed
+            qed
+          next
+            case c_kmac
+            solve( !KU( ~kid ) @ #vk.45 )
+              case Reveal_KID
+              by contradiction /* from formulas */
+            qed
+          qed
+        qed
+      qed
+    qed
+  next
+    case case_2
+    solve( !KU( comb(kmac(~kid,
+                          h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                             'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                          'auth'),
+                     kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                          h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                             'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                          'kem'))
+           ) @ #vk.11 )
+      case c_comb
+      solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                      h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                         'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                                      'auth'),
+                                 kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                                      h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                         'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                                      'kem')),
+                            'conf', 'child'),
+                       <'GW', 
+                        h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                           'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+                       >,
+                       'kc')
+             ) @ #vk.12 )
+        case GW_2_strong
+        solve( !KU( kmac(~kid,
+                         h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                            'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                         'auth')
+               ) @ #vk.23 )
+          case c_kmac
+          solve( !KU( ~kid ) @ #vk.36 )
+            case Reveal_KID
+            by contradiction /* from formulas */
+          qed
+        qed
+      next
+        case c_kmac
+        solve( !KU( h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 
+                       'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+               ) @ #vk.27 )
+          case c_h
+          solve( !KU( kmac(~kid, <$GW, $ECU, 'v2', 'M1', 'both', ~kvn, nG, X, ek>,
+                           'mac1')
+                 ) @ #vk.24 )
+            case GW_1
+            solve( !KU( kmac(~kid,
+                             h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                             'auth')
+                   ) @ #vk.28 )
+              case c_kmac
+              solve( !KU( ~kid ) @ #vk.44 )
+                case Reveal_KID
+                by contradiction /* from formulas */
+              qed
+            qed
+          next
+            case c_kmac
+            solve( !KU( ~kid ) @ #vk.46 )
+              case Reveal_KID
+              by contradiction /* from formulas */
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+next
+  case ECU_1_weak
+  solve( !KU( comb(kmac(~kid,
+                        h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                           ~kvn, ~nE, 'none', ~ssw>),
+                        'auth'),
+                   kmac(~ssw,
+                        h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                           ~kvn, ~nE, 'none', ~ssw>),
+                        'kem'))
+         ) @ #vk.9 )
+    case c_comb
+    solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                    h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                                       ~kvn, ~nE, 'none', ~ssw>),
+                                    'auth'),
+                               kmac(~ssw,
+                                    h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                                       ~kvn, ~nE, 'none', ~ssw>),
+                                    'kem')),
+                          'conf', 'child'),
+                     <'GW', 
+                      h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                         ~kvn, ~nE, 'none', ~ssw>)
+                     >,
+                     'kc')
+           ) @ #vk.11 )
+      case GW_2_weak
+      solve( !KU( kmac(~kid,
+                       h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                          'M2', 'weak', ~kvn, ~nE, 'none', ~ssw>),
+                       'auth')
+             ) @ #vk.23 )
+        case c_kmac
+        solve( !KU( ~kid ) @ #vk.36 )
+          case Reveal_KID
+          by contradiction /* from formulas */
+        qed
+      qed
+    next
+      case c_kmac
+      solve( !KU( h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 
+                     'M2', 'weak', ~kvn, ~nE, 'none', ~ssw>)
+             ) @ #vk.27 )
+        case c_h
+        solve( !KU( kmac(~kid, <$GW, $ECU, 'v2', 'M1', 'both', ~kvn, nG, X, ek>,
+                         'mac1')
+               ) @ #vk.24 )
+          case GW_1
+          solve( !KU( kmac(~kid,
+                           h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                              'M2', 'weak', ~kvn, ~nE, 'none', ~ssw>),
+                           'auth')
+                 ) @ #vk.28 )
+            case c_kmac
+            solve( !KU( ~kid ) @ #vk.44 )
+              case Reveal_KID
+              by contradiction /* from formulas */
+            qed
+          qed
+        next
+          case c_kmac
+          solve( !KU( ~kid ) @ #vk.46 )
+            case Reveal_KID
+            by contradiction /* from formulas */
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma pfs_hybrid_GW:
+  all-traces
+  "∀ g e v o k t #i.
+    (((GW_Commit( g, e, v, o, 'strong', k, t ) @ #i) ∧
+      (∀ #r. (RevealKID( g, e, v ) @ #r) ⇒ (#i < #r))) ∧
+     (¬((∃ #a. BreakDH( t ) @ #a) ∧ (∃ #b. BreakKEM( t ) @ #b)))) ⇒
+    (¬(∃ #j. K( k ) @ #j))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ g e v o k t #i.
+  (GW_Commit( g, e, v, o, 'strong', k, t ) @ #i)
+ ∧
+  (∀ #r. (RevealKID( g, e, v ) @ #r) ⇒ #i < #r) ∧
+  (((∀ #a. (BreakDH( t ) @ #a) ⇒ ⊥) ∨ (∀ #b. (BreakKEM( t ) @ #b) ⇒ ⊥))) ∧
+  (∃ #j. (K( k ) @ #j))"
+*/
+simplify
+solve( (∀ #a. (BreakDH( t ) @ #a) ⇒ ⊥)  ∥
+       (∀ #b. (BreakKEM( t ) @ #b) ⇒ ⊥) )
+  case case_1
+  solve( GW_Commit( g, e, v, o, 'strong', k, t ) @ #i )
+    case GW_2_strong
+    solve( GW1( $GW, $ECU, v, kid, ~x, ~dk, m1, o ) ▶₀ #i )
+      case GW_1
+      solve( ($offer = 'strong')  ∥ ($offer = 'both') )
+        case case_1
+        solve( !KU( comb(kmac(~kid,
+                              h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                 'M2', 'strong', ~kvn, nE, Y, ct>),
+                              'auth'),
+                         kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                              h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                 'M2', 'strong', ~kvn, nE, Y, ct>),
+                              'kem'))
+               ) @ #vk )
+          case c_comb
+          solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                          h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                             'v2', 'M2', 'strong', ~kvn, nE, Y, ct>),
+                                          'auth'),
+                                     kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                          h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                             'v2', 'M2', 'strong', ~kvn, nE, Y, ct>),
+                                          'kem')),
+                                'conf', 'child'),
+                           <'ECU', 
+                            h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                               'M2', 'strong', ~kvn, nE, Y, ct>)
+                           >,
+                           'kc')
+                 ) @ #vk.15 )
+            case ECU_1_strong
+            solve( !KU( kmac(~kid,
+                             h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                             'auth')
+                   ) @ #vk.19 )
+              case c_kmac
+              solve( !KU( ~kid ) @ #vk.30 )
+                case Reveal_KID
+                solve( !KU( h(<$GW, $ECU, 
+                               <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 
+                               'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>)
+                       ) @ #vk.31 )
+                  case c_h
+                  solve( !KU( kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                   h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                      'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                   'kem')
+                         ) @ #vk.25 )
+                    case c_kmac
+                    solve( !KU( h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>) ) @ #vk.38 )
+                      case c_h
+                      solve( !KU( ~sspq ) @ #vk.43 )
+                        case Break_MLKEM
+                        solve( !KU( 'g'^(~x*~y) ) @ #vk.45 )
+                          case ECU_1_strong
+                          by solve( !KU( ~x ) @ #vk.47 )
+                        next
+                          case GW_1
+                          solve( !KU( ~y ) @ #vk.47 )
+                            case Break_X25519
+                            by contradiction /* from formulas */
+                          qed
+                        next
+                          case c_exp
+                          by solve( !KU( ~x ) @ #vk.49 )
+                        qed
+                      next
+                        case ECU_1_strong
+                        by solve( !KU( ~dk ) @ #vk.47 )
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          next
+            case c_kmac
+            solve( !KU( h(<$GW, $ECU, 
+                           <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 
+                           'strong', ~kvn, nE, Y, ct>)
+                   ) @ #vk.22 )
+              case c_h
+              solve( !KU( kmac(~kid,
+                               h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                  'M2', 'strong', ~kvn, nE, Y, ct>),
+                               'auth')
+                     ) @ #vk.21 )
+                case c_kmac
+                solve( !KU( ~kid ) @ #vk.38 )
+                  case Reveal_KID
+                  solve( !KU( kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                   h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                      'M2', 'strong', ~kvn, nE, Y, ct>),
+                                   'kem')
+                         ) @ #vk.27 )
+                    case c_kmac
+                    solve( !KU( h(<z, z.1, Y, 'g'^~x, 'xwing'>) ) @ #vk.40 )
+                      case c_h
+                      solve( !KU( kmac(comb(kmac(~kid,
+                                                 h(<$GW, $ECU, 
+                                                    <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                                    'M2', 'strong', ~kvn, nE, Y, ct>),
+                                                 'auth'),
+                                            kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                                 h(<$GW, $ECU, 
+                                                    <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                                    'M2', 'strong', ~kvn, nE, Y, ct>),
+                                                 'kem')),
+                                       'conf', 'child')
+                             ) @ #vk.30 )
+                        case c_kmac
+                        by contradiction /* cyclic */
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          qed
+        qed
+      next
+        case case_2
+        solve( !KU( comb(kmac(~kid,
+                              h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                 'M2', 'strong', ~kvn, nE, Y, ct>),
+                              'auth'),
+                         kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                              h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                 'M2', 'strong', ~kvn, nE, Y, ct>),
+                              'kem'))
+               ) @ #vk )
+          case c_comb
+          solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                          h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                             'v2', 'M2', 'strong', ~kvn, nE, Y, ct>),
+                                          'auth'),
+                                     kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                          h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                             'v2', 'M2', 'strong', ~kvn, nE, Y, ct>),
+                                          'kem')),
+                                'conf', 'child'),
+                           <'ECU', 
+                            h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                               'M2', 'strong', ~kvn, nE, Y, ct>)
+                           >,
+                           'kc')
+                 ) @ #vk.15 )
+            case ECU_1_strong
+            solve( !KU( kmac(~kid,
+                             h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                             'auth')
+                   ) @ #vk.18 )
+              case c_kmac
+              solve( !KU( ~kid ) @ #vk.31 )
+                case Reveal_KID
+                solve( !KU( h(<$GW, $ECU, 
+                               <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 'strong', 
+                               ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>)
+                       ) @ #vk.32 )
+                  case c_h
+                  solve( !KU( kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                   h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                      'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                   'kem')
+                         ) @ #vk.25 )
+                    case c_kmac
+                    solve( !KU( h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>) ) @ #vk.39 )
+                      case c_h
+                      solve( !KU( ~sspq ) @ #vk.44 )
+                        case Break_MLKEM
+                        solve( !KU( 'g'^(~x*~y) ) @ #vk.46 )
+                          case ECU_1_strong
+                          by solve( !KU( ~x ) @ #vk.48 )
+                        next
+                          case GW_1
+                          solve( !KU( ~y ) @ #vk.48 )
+                            case Break_X25519
+                            by contradiction /* from formulas */
+                          qed
+                        next
+                          case c_exp
+                          by solve( !KU( ~x ) @ #vk.50 )
+                        qed
+                      next
+                        case ECU_1_strong
+                        by solve( !KU( ~dk ) @ #vk.48 )
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          next
+            case c_kmac
+            solve( !KU( h(<$GW, $ECU, 
+                           <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 'strong', 
+                           ~kvn, nE, Y, ct>)
+                   ) @ #vk.22 )
+              case c_h
+              solve( !KU( kmac(~kid,
+                               h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                  'M2', 'strong', ~kvn, nE, Y, ct>),
+                               'auth')
+                     ) @ #vk.20 )
+                case c_kmac
+                solve( !KU( ~kid ) @ #vk.39 )
+                  case Reveal_KID
+                  solve( !KU( kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                   h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                      'M2', 'strong', ~kvn, nE, Y, ct>),
+                                   'kem')
+                         ) @ #vk.27 )
+                    case c_kmac
+                    solve( !KU( h(<z, z.1, Y, 'g'^~x, 'xwing'>) ) @ #vk.41 )
+                      case c_h
+                      solve( !KU( kmac(comb(kmac(~kid,
+                                                 h(<$GW, $ECU, 
+                                                    <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                                    'M2', 'strong', ~kvn, nE, Y, ct>),
+                                                 'auth'),
+                                            kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                                 h(<$GW, $ECU, 
+                                                    <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                                    'M2', 'strong', ~kvn, nE, Y, ct>),
+                                                 'kem')),
+                                       'conf', 'child')
+                             ) @ #vk.30 )
+                        case c_kmac
+                        by contradiction /* cyclic */
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+next
+  case case_2
+  solve( GW_Commit( g, e, v, o, 'strong', k, t ) @ #i )
+    case GW_2_strong
+    solve( GW1( $GW, $ECU, v, kid, ~x, ~dk, m1, o ) ▶₀ #i )
+      case GW_1
+      solve( ($offer = 'strong')  ∥ ($offer = 'both') )
+        case case_1
+        solve( !KU( comb(kmac(~kid,
+                              h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                 'M2', 'strong', ~kvn, nE, Y, ct>),
+                              'auth'),
+                         kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                              h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                 'M2', 'strong', ~kvn, nE, Y, ct>),
+                              'kem'))
+               ) @ #vk )
+          case c_comb
+          solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                          h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                             'v2', 'M2', 'strong', ~kvn, nE, Y, ct>),
+                                          'auth'),
+                                     kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                          h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                             'v2', 'M2', 'strong', ~kvn, nE, Y, ct>),
+                                          'kem')),
+                                'conf', 'child'),
+                           <'ECU', 
+                            h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                               'M2', 'strong', ~kvn, nE, Y, ct>)
+                           >,
+                           'kc')
+                 ) @ #vk.15 )
+            case ECU_1_strong
+            solve( !KU( kmac(~kid,
+                             h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                             'auth')
+                   ) @ #vk.19 )
+              case c_kmac
+              solve( !KU( ~kid ) @ #vk.30 )
+                case Reveal_KID
+                solve( !KU( h(<$GW, $ECU, 
+                               <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 
+                               'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>)
+                       ) @ #vk.31 )
+                  case c_h
+                  solve( !KU( kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                   h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                      'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                   'kem')
+                         ) @ #vk.25 )
+                    case c_kmac
+                    solve( !KU( h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>) ) @ #vk.38 )
+                      case c_h
+                      solve( !KU( ~sspq ) @ #vk.43 )
+                        case Break_MLKEM
+                        by contradiction /* from formulas */
+                      next
+                        case ECU_1_strong
+                        by solve( !KU( ~dk ) @ #vk.47 )
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          next
+            case c_kmac
+            solve( !KU( h(<$GW, $ECU, 
+                           <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 
+                           'strong', ~kvn, nE, Y, ct>)
+                   ) @ #vk.22 )
+              case c_h
+              solve( !KU( kmac(~kid,
+                               h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                  'M2', 'strong', ~kvn, nE, Y, ct>),
+                               'auth')
+                     ) @ #vk.21 )
+                case c_kmac
+                solve( !KU( ~kid ) @ #vk.38 )
+                  case Reveal_KID
+                  solve( !KU( kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                   h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                      'M2', 'strong', ~kvn, nE, Y, ct>),
+                                   'kem')
+                         ) @ #vk.27 )
+                    case c_kmac
+                    solve( !KU( h(<z, z.1, Y, 'g'^~x, 'xwing'>) ) @ #vk.40 )
+                      case c_h
+                      solve( !KU( kmac(comb(kmac(~kid,
+                                                 h(<$GW, $ECU, 
+                                                    <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                                    'M2', 'strong', ~kvn, nE, Y, ct>),
+                                                 'auth'),
+                                            kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                                 h(<$GW, $ECU, 
+                                                    <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                                    'M2', 'strong', ~kvn, nE, Y, ct>),
+                                                 'kem')),
+                                       'conf', 'child')
+                             ) @ #vk.30 )
+                        case c_kmac
+                        by contradiction /* cyclic */
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          qed
+        qed
+      next
+        case case_2
+        solve( !KU( comb(kmac(~kid,
+                              h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                 'M2', 'strong', ~kvn, nE, Y, ct>),
+                              'auth'),
+                         kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                              h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                 'M2', 'strong', ~kvn, nE, Y, ct>),
+                              'kem'))
+               ) @ #vk )
+          case c_comb
+          solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                          h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                             'v2', 'M2', 'strong', ~kvn, nE, Y, ct>),
+                                          'auth'),
+                                     kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                          h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                             'v2', 'M2', 'strong', ~kvn, nE, Y, ct>),
+                                          'kem')),
+                                'conf', 'child'),
+                           <'ECU', 
+                            h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                               'M2', 'strong', ~kvn, nE, Y, ct>)
+                           >,
+                           'kc')
+                 ) @ #vk.15 )
+            case ECU_1_strong
+            solve( !KU( kmac(~kid,
+                             h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                             'auth')
+                   ) @ #vk.18 )
+              case c_kmac
+              solve( !KU( ~kid ) @ #vk.31 )
+                case Reveal_KID
+                solve( !KU( h(<$GW, $ECU, 
+                               <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 'strong', 
+                               ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>)
+                       ) @ #vk.32 )
+                  case c_h
+                  solve( !KU( kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                   h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                      'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                   'kem')
+                         ) @ #vk.25 )
+                    case c_kmac
+                    solve( !KU( h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>) ) @ #vk.39 )
+                      case c_h
+                      solve( !KU( ~sspq ) @ #vk.44 )
+                        case Break_MLKEM
+                        by contradiction /* from formulas */
+                      next
+                        case ECU_1_strong
+                        by solve( !KU( ~dk ) @ #vk.48 )
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          next
+            case c_kmac
+            solve( !KU( h(<$GW, $ECU, 
+                           <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 'strong', 
+                           ~kvn, nE, Y, ct>)
+                   ) @ #vk.22 )
+              case c_h
+              solve( !KU( kmac(~kid,
+                               h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                  'M2', 'strong', ~kvn, nE, Y, ct>),
+                               'auth')
+                     ) @ #vk.20 )
+                case c_kmac
+                solve( !KU( ~kid ) @ #vk.39 )
+                  case Reveal_KID
+                  solve( !KU( kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                   h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                      'M2', 'strong', ~kvn, nE, Y, ct>),
+                                   'kem')
+                         ) @ #vk.27 )
+                    case c_kmac
+                    solve( !KU( h(<z, z.1, Y, 'g'^~x, 'xwing'>) ) @ #vk.41 )
+                      case c_h
+                      solve( !KU( kmac(comb(kmac(~kid,
+                                                 h(<$GW, $ECU, 
+                                                    <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                                    'M2', 'strong', ~kvn, nE, Y, ct>),
+                                                 'auth'),
+                                            kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                                 h(<$GW, $ECU, 
+                                                    <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                                    'M2', 'strong', ~kvn, nE, Y, ct>),
+                                                 'kem')),
+                                       'conf', 'child')
+                             ) @ #vk.30 )
+                        case c_kmac
+                        by contradiction /* cyclic */
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma pfs_hybrid_ECU:
+  all-traces
+  "∀ g e v o k t #i.
+    (((ECU_Commit( e, g, v, o, 'strong', k, t ) @ #i) ∧
+      (∀ #r. (RevealKID( g, e, v ) @ #r) ⇒ (#i < #r))) ∧
+     (¬((∃ #a. BreakDH( t ) @ #a) ∧ (∃ #b. BreakKEM( t ) @ #b)))) ⇒
+    (¬(∃ #j. K( k ) @ #j))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ g e v o k t #i.
+  (ECU_Commit( e, g, v, o, 'strong', k, t ) @ #i)
+ ∧
+  (∀ #r. (RevealKID( g, e, v ) @ #r) ⇒ #i < #r) ∧
+  (((∀ #a. (BreakDH( t ) @ #a) ⇒ ⊥) ∨ (∀ #b. (BreakKEM( t ) @ #b) ⇒ ⊥))) ∧
+  (∃ #j. (K( k ) @ #j))"
+*/
+simplify
+solve( (∀ #a. (BreakDH( t ) @ #a) ⇒ ⊥)  ∥
+       (∀ #b. (BreakKEM( t ) @ #b) ⇒ ⊥) )
+  case case_1
+  solve( ECU1( $ECU, $GW, v, o, 'strong', k, t ) ▶₀ #i )
+    case ECU_1_strong
+    solve( (o = 'strong')  ∥ (o = 'both') )
+      case case_1
+      solve( !KU( comb(kmac(~kid,
+                            h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                               'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                            'auth'),
+                       kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                            h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                               'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                            'kem'))
+             ) @ #vk.11 )
+        case c_comb
+        solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                        h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                           'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                                        'auth'),
+                                   kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                                        h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                           'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                                        'kem')),
+                              'conf', 'child'),
+                         <'GW', 
+                          h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                             'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+                         >,
+                         'kc')
+               ) @ #vk.12 )
+          case GW_2_strong
+          solve( !KU( kmac(~kid,
+                           h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                              'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                           'auth')
+                 ) @ #vk.24 )
+            case c_kmac
+            solve( !KU( ~kid ) @ #vk.35 )
+              case Reveal_KID
+              solve( !KU( h(<$GW, $ECU, 
+                             <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 
+                             'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>)
+                     ) @ #vk.36 )
+                case c_h
+                solve( !KU( kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                 h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                    'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                 'kem')
+                       ) @ #vk.30 )
+                  case c_kmac
+                  solve( !KU( h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>) ) @ #vk.43 )
+                    case c_h
+                    solve( !KU( ~sspq ) @ #vk.48 )
+                      case Break_MLKEM
+                      solve( !KU( 'g'^(~x*~y) ) @ #vk.50 )
+                        case ECU_1_strong
+                        by solve( !KU( ~x ) @ #vk.52 )
+                      next
+                        case GW_1
+                        solve( !KU( ~y ) @ #vk.52 )
+                          case Break_X25519
+                          by contradiction /* from formulas */
+                        qed
+                      next
+                        case c_exp
+                        by solve( !KU( ~x ) @ #vk.54 )
+                      qed
+                    next
+                      case ECU_1_strong
+                      by solve( !KU( ~dk ) @ #vk.52 )
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          qed
+        next
+          case c_kmac
+          solve( !KU( h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 
+                         'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+                 ) @ #vk.27 )
+            case c_h
+            solve( !KU( kmac(~kid,
+                             <$GW, $ECU, 'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'mac1')
+                   ) @ #vk.25 )
+              case GW_1
+              solve( !KU( kmac(~kid,
+                               h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                  'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                               'auth')
+                     ) @ #vk.29 )
+                case c_kmac
+                solve( !KU( ~kid ) @ #vk.43 )
+                  case Reveal_KID
+                  solve( !KU( kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                   h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                      'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                   'kem')
+                         ) @ #vk.32 )
+                    case c_kmac
+                    solve( !KU( h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>) ) @ #vk.45 )
+                      case c_h
+                      solve( !KU( ~sspq ) @ #vk.50 )
+                        case Break_MLKEM
+                        solve( !KU( 'g'^(~x*~y) ) @ #vk.52 )
+                          case ECU_1_strong
+                          by solve( !KU( ~x ) @ #vk.54 )
+                        next
+                          case GW_1
+                          solve( !KU( ~y ) @ #vk.54 )
+                            case Break_X25519
+                            by contradiction /* from formulas */
+                          qed
+                        next
+                          case c_exp
+                          by solve( !KU( ~x ) @ #vk.56 )
+                        qed
+                      next
+                        case ECU_1_strong
+                        by solve( !KU( ~dk ) @ #vk.54 )
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            next
+              case c_kmac
+              solve( !KU( ~kid ) @ #vk.45 )
+                case Reveal_KID
+                by contradiction /* cyclic */
+              qed
+            qed
+          qed
+        qed
+      qed
+    next
+      case case_2
+      solve( !KU( comb(kmac(~kid,
+                            h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                               'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                            'auth'),
+                       kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                            h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                               'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                            'kem'))
+             ) @ #vk.11 )
+        case c_comb
+        solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                        h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                           'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                                        'auth'),
+                                   kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                                        h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                           'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                                        'kem')),
+                              'conf', 'child'),
+                         <'GW', 
+                          h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                             'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+                         >,
+                         'kc')
+               ) @ #vk.12 )
+          case GW_2_strong
+          solve( !KU( kmac(~kid,
+                           h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                              'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                           'auth')
+                 ) @ #vk.23 )
+            case c_kmac
+            solve( !KU( ~kid ) @ #vk.36 )
+              case Reveal_KID
+              solve( !KU( h(<$GW, $ECU, 
+                             <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 'strong', 
+                             ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>)
+                     ) @ #vk.37 )
+                case c_h
+                solve( !KU( kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                 h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                    'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                 'kem')
+                       ) @ #vk.30 )
+                  case c_kmac
+                  solve( !KU( h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>) ) @ #vk.44 )
+                    case c_h
+                    solve( !KU( ~sspq ) @ #vk.49 )
+                      case Break_MLKEM
+                      solve( !KU( 'g'^(~x*~y) ) @ #vk.51 )
+                        case ECU_1_strong
+                        by solve( !KU( ~x ) @ #vk.53 )
+                      next
+                        case GW_1
+                        solve( !KU( ~y ) @ #vk.53 )
+                          case Break_X25519
+                          by contradiction /* from formulas */
+                        qed
+                      next
+                        case c_exp
+                        by solve( !KU( ~x ) @ #vk.55 )
+                      qed
+                    next
+                      case ECU_1_strong
+                      by solve( !KU( ~dk ) @ #vk.53 )
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          qed
+        next
+          case c_kmac
+          solve( !KU( h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 
+                         'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+                 ) @ #vk.27 )
+            case c_h
+            solve( !KU( kmac(~kid, <$GW, $ECU, 'v2', 'M1', 'both', ~kvn, nG, X, ek>,
+                             'mac1')
+                   ) @ #vk.24 )
+              case GW_1
+              solve( !KU( kmac(~kid,
+                               h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                  'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                               'auth')
+                     ) @ #vk.28 )
+                case c_kmac
+                solve( !KU( ~kid ) @ #vk.44 )
+                  case Reveal_KID
+                  solve( !KU( kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                   h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                      'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                   'kem')
+                         ) @ #vk.32 )
+                    case c_kmac
+                    solve( !KU( h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>) ) @ #vk.46 )
+                      case c_h
+                      solve( !KU( ~sspq ) @ #vk.51 )
+                        case Break_MLKEM
+                        solve( !KU( 'g'^(~x*~y) ) @ #vk.53 )
+                          case ECU_1_strong
+                          by solve( !KU( ~x ) @ #vk.55 )
+                        next
+                          case GW_1
+                          solve( !KU( ~y ) @ #vk.55 )
+                            case Break_X25519
+                            by contradiction /* from formulas */
+                          qed
+                        next
+                          case c_exp
+                          by solve( !KU( ~x ) @ #vk.57 )
+                        qed
+                      next
+                        case ECU_1_strong
+                        by solve( !KU( ~dk ) @ #vk.55 )
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            next
+              case c_kmac
+              solve( !KU( ~kid ) @ #vk.46 )
+                case Reveal_KID
+                by contradiction /* cyclic */
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+next
+  case case_2
+  solve( ECU1( $ECU, $GW, v, o, 'strong', k, t ) ▶₀ #i )
+    case ECU_1_strong
+    solve( (o = 'strong')  ∥ (o = 'both') )
+      case case_1
+      solve( !KU( comb(kmac(~kid,
+                            h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                               'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                            'auth'),
+                       kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                            h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                               'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                            'kem'))
+             ) @ #vk.11 )
+        case c_comb
+        solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                        h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                           'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                                        'auth'),
+                                   kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                                        h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                           'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                                        'kem')),
+                              'conf', 'child'),
+                         <'GW', 
+                          h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                             'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+                         >,
+                         'kc')
+               ) @ #vk.12 )
+          case GW_2_strong
+          solve( !KU( kmac(~kid,
+                           h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                              'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                           'auth')
+                 ) @ #vk.24 )
+            case c_kmac
+            solve( !KU( ~kid ) @ #vk.35 )
+              case Reveal_KID
+              solve( !KU( h(<$GW, $ECU, 
+                             <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 
+                             'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>)
+                     ) @ #vk.36 )
+                case c_h
+                solve( !KU( kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                 h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                    'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                 'kem')
+                       ) @ #vk.30 )
+                  case c_kmac
+                  solve( !KU( h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>) ) @ #vk.43 )
+                    case c_h
+                    solve( !KU( ~sspq ) @ #vk.48 )
+                      case Break_MLKEM
+                      by contradiction /* from formulas */
+                    next
+                      case ECU_1_strong
+                      by solve( !KU( ~dk ) @ #vk.52 )
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          qed
+        next
+          case c_kmac
+          solve( !KU( h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 
+                         'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+                 ) @ #vk.27 )
+            case c_h
+            solve( !KU( kmac(~kid,
+                             <$GW, $ECU, 'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'mac1')
+                   ) @ #vk.25 )
+              case GW_1
+              solve( !KU( kmac(~kid,
+                               h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                  'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                               'auth')
+                     ) @ #vk.29 )
+                case c_kmac
+                solve( !KU( ~kid ) @ #vk.43 )
+                  case Reveal_KID
+                  solve( !KU( kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                   h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                      'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                   'kem')
+                         ) @ #vk.32 )
+                    case c_kmac
+                    solve( !KU( h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>) ) @ #vk.45 )
+                      case c_h
+                      solve( !KU( ~sspq ) @ #vk.50 )
+                        case Break_MLKEM
+                        by contradiction /* from formulas */
+                      next
+                        case ECU_1_strong
+                        by solve( !KU( ~dk ) @ #vk.54 )
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            next
+              case c_kmac
+              solve( !KU( ~kid ) @ #vk.45 )
+                case Reveal_KID
+                by contradiction /* cyclic */
+              qed
+            qed
+          qed
+        qed
+      qed
+    next
+      case case_2
+      solve( !KU( comb(kmac(~kid,
+                            h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                               'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                            'auth'),
+                       kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                            h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                               'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                            'kem'))
+             ) @ #vk.11 )
+        case c_comb
+        solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                        h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                           'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                                        'auth'),
+                                   kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                                        h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                           'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                                        'kem')),
+                              'conf', 'child'),
+                         <'GW', 
+                          h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                             'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+                         >,
+                         'kc')
+               ) @ #vk.12 )
+          case GW_2_strong
+          solve( !KU( kmac(~kid,
+                           h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                              'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                           'auth')
+                 ) @ #vk.23 )
+            case c_kmac
+            solve( !KU( ~kid ) @ #vk.36 )
+              case Reveal_KID
+              solve( !KU( h(<$GW, $ECU, 
+                             <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 'strong', 
+                             ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>)
+                     ) @ #vk.37 )
+                case c_h
+                solve( !KU( kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                 h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                    'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                 'kem')
+                       ) @ #vk.30 )
+                  case c_kmac
+                  solve( !KU( h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>) ) @ #vk.44 )
+                    case c_h
+                    solve( !KU( ~sspq ) @ #vk.49 )
+                      case Break_MLKEM
+                      by contradiction /* from formulas */
+                    next
+                      case ECU_1_strong
+                      by solve( !KU( ~dk ) @ #vk.53 )
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          qed
+        next
+          case c_kmac
+          solve( !KU( h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 
+                         'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+                 ) @ #vk.27 )
+            case c_h
+            solve( !KU( kmac(~kid, <$GW, $ECU, 'v2', 'M1', 'both', ~kvn, nG, X, ek>,
+                             'mac1')
+                   ) @ #vk.24 )
+              case GW_1
+              solve( !KU( kmac(~kid,
+                               h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                  'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                               'auth')
+                     ) @ #vk.28 )
+                case c_kmac
+                solve( !KU( ~kid ) @ #vk.44 )
+                  case Reveal_KID
+                  solve( !KU( kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                   h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                      'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                   'kem')
+                         ) @ #vk.32 )
+                    case c_kmac
+                    solve( !KU( h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>) ) @ #vk.46 )
+                      case c_h
+                      solve( !KU( ~sspq ) @ #vk.51 )
+                        case Break_MLKEM
+                        by contradiction /* from formulas */
+                      next
+                        case ECU_1_strong
+                        by solve( !KU( ~dk ) @ #vk.55 )
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            next
+              case c_kmac
+              solve( !KU( ~kid ) @ #vk.46 )
+                case Reveal_KID
+                by contradiction /* cyclic */
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma inj_agreement_GW:
+  all-traces
+  "∀ g e v o s k t #i.
+    ((GW_Commit( g, e, v, o, s, k, t ) @ #i) ∧
+     (¬(∃ #r. (RevealKID( g, e, v ) @ #r) ∧ (#r < #i)))) ⇒
+    ((∃ #j. (ECU_Running( e, g, v, o, s, k, t ) @ #j) ∧ (#j < #i)) ∧
+     (¬(∃ g2 e2 v2 o2 s2 #i2.
+         (GW_Commit( g2, e2, v2, o2, s2, k, t ) @ #i2) ∧ (¬(#i2 = #i)))))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ g e v o s k t #i.
+  (GW_Commit( g, e, v, o, s, k, t ) @ #i)
+ ∧
+  (∀ #r. (RevealKID( g, e, v ) @ #r) ⇒ ¬(#r < #i)) ∧
+  (((∀ #j. (ECU_Running( e, g, v, o, s, k, t ) @ #j) ⇒ ¬(#j < #i)) ∨
+    (∃ g2 e2 v2 o2 s2 #i2.
+      (GW_Commit( g2, e2, v2, o2, s2, k, t ) @ #i2) ∧ ¬(#i2 = #i))))"
+*/
+simplify
+solve( (∀ #j. (ECU_Running( e, g, v, o, s, k, t ) @ #j) ⇒ ¬(#j < #i))  ∥
+       (∃ g2 e2 v2 o2 s2 #i2.
+         (GW_Commit( g2, e2, v2, o2, s2, k, t ) @ #i2) ∧ ¬(#i2 = #i)) )
+  case case_1
+  solve( GW_Commit( g, e, v, o, s, k, t ) @ #i )
+    case GW_2_strong
+    solve( GW1( $GW, $ECU, v, kid, ~x, ~dk, m1, o ) ▶₀ #i )
+      case GW_1
+      solve( ($offer = 'strong')  ∥ ($offer = 'both') )
+        case case_1
+        solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                        h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                           'v2', 'M2', 'strong', ~kvn, nE, Y, ct>),
+                                        'auth'),
+                                   kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                        h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                           'v2', 'M2', 'strong', ~kvn, nE, Y, ct>),
+                                        'kem')),
+                              'conf', 'child'),
+                         <'ECU', 
+                          h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                             'M2', 'strong', ~kvn, nE, Y, ct>)
+                         >,
+                         'kc')
+               ) @ #vk.14 )
+          case ECU_1_strong
+          by contradiction /* from formulas */
+        next
+          case c_kmac
+          solve( !KU( h(<$GW, $ECU, 
+                         <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 
+                         'strong', ~kvn, nE, Y, ct>)
+                 ) @ #vk.19 )
+            case c_h
+            solve( !KU( kmac(comb(kmac(~kid,
+                                       h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                          'v2', 'M2', 'strong', ~kvn, nE, Y, ct>),
+                                       'auth'),
+                                  kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                       h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                          'v2', 'M2', 'strong', ~kvn, nE, Y, ct>),
+                                       'kem')),
+                             'conf', 'child')
+                   ) @ #vk.20 )
+              case c_kmac
+              solve( !KU( comb(kmac(~kid,
+                                    h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                       'M2', 'strong', ~kvn, nE, Y, ct>),
+                                    'auth'),
+                               kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                    h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                       'M2', 'strong', ~kvn, nE, Y, ct>),
+                                    'kem'))
+                     ) @ #vk.35 )
+                case c_comb
+                solve( !KU( kmac(~kid,
+                                 h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                    'M2', 'strong', ~kvn, nE, Y, ct>),
+                                 'auth')
+                       ) @ #vk.38 )
+                  case c_kmac
+                  solve( !KU( ~kid ) @ #vk.40 )
+                    case Reveal_KID
+                    by contradiction /* from formulas */
+                  qed
+                qed
+              qed
+            qed
+          qed
+        qed
+      next
+        case case_2
+        solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                        h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                           'M2', 'strong', ~kvn, nE, Y, ct>),
+                                        'auth'),
+                                   kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                        h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                           'M2', 'strong', ~kvn, nE, Y, ct>),
+                                        'kem')),
+                              'conf', 'child'),
+                         <'ECU', 
+                          h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                             'M2', 'strong', ~kvn, nE, Y, ct>)
+                         >,
+                         'kc')
+               ) @ #vk.14 )
+          case ECU_1_strong
+          by contradiction /* from formulas */
+        next
+          case c_kmac
+          solve( !KU( h(<$GW, $ECU, 
+                         <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 'strong', 
+                         ~kvn, nE, Y, ct>)
+                 ) @ #vk.19 )
+            case c_h
+            solve( !KU( kmac(comb(kmac(~kid,
+                                       h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                          'M2', 'strong', ~kvn, nE, Y, ct>),
+                                       'auth'),
+                                  kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                       h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                          'M2', 'strong', ~kvn, nE, Y, ct>),
+                                       'kem')),
+                             'conf', 'child')
+                   ) @ #vk.19 )
+              case c_kmac
+              solve( !KU( comb(kmac(~kid,
+                                    h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                       'M2', 'strong', ~kvn, nE, Y, ct>),
+                                    'auth'),
+                               kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                    h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                       'M2', 'strong', ~kvn, nE, Y, ct>),
+                                    'kem'))
+                     ) @ #vk.36 )
+                case c_comb
+                solve( !KU( kmac(~kid,
+                                 h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                    'M2', 'strong', ~kvn, nE, Y, ct>),
+                                 'auth')
+                       ) @ #vk.39 )
+                  case c_kmac
+                  solve( !KU( ~kid ) @ #vk.41 )
+                    case Reveal_KID
+                    by contradiction /* from formulas */
+                  qed
+                qed
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  next
+    case GW_2_weak
+    solve( GW1( $GW, $ECU, v, kid, ~x, ~dk, m1, 'both' ) ▶₀ #i )
+      case GW_1
+      solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                      h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                         'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                      'auth'),
+                                 kmac(ssw,
+                                      h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                         'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                      'kem')),
+                            'conf', 'child'),
+                       <'ECU', 
+                        h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                           'M2', 'weak', ~kvn, nE, 'none', ssw>)
+                       >,
+                       'kc')
+             ) @ #vk.14 )
+        case ECU_1_weak
+        by contradiction /* from formulas */
+      next
+        case c_kmac
+        solve( !KU( h(<$GW, $ECU, 
+                       <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 'weak', 
+                       ~kvn, nE, 'none', ssw>)
+               ) @ #vk.19 )
+          case c_h
+          solve( !KU( kmac(comb(kmac(~kid,
+                                     h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                        'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                     'auth'),
+                                kmac(ssw,
+                                     h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                        'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                     'kem')),
+                           'conf', 'child')
+                 ) @ #vk.19 )
+            case c_kmac
+            solve( !KU( comb(kmac(~kid,
+                                  h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                     'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                  'auth'),
+                             kmac(ssw,
+                                  h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                     'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                  'kem'))
+                   ) @ #vk.36 )
+              case c_comb
+              solve( !KU( kmac(~kid,
+                               h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                  'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                               'auth')
+                     ) @ #vk.39 )
+                case c_kmac
+                solve( !KU( ~kid ) @ #vk.41 )
+                  case Reveal_KID
+                  by contradiction /* from formulas */
+                qed
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+next
+  case case_2
+  solve( (#i2 < #i)  ∥ (#i < #i2) )
+    case case_1
+    solve( GW_Commit( g, e, v, o, s, k, t ) @ #i )
+      case GW_2_strong
+      solve( GW1( $GW, $ECU, v, kid, ~x, ~dk, m1, o ) ▶₀ #i )
+        case GW_1
+        solve( ($offer = 'strong')  ∥ ($offer = 'both') )
+          case case_1
+          solve( GW_Commit( g2, e2, v2, o2, s2,
+                            comb(kmac(~kid,
+                                      h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                         'M2', 'strong', ~kvn, nE, Y, ct>),
+                                      'auth'),
+                                 kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                      h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                         'M2', 'strong', ~kvn, nE, Y, ct>),
+                                      'kem')),
+                            h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                               'M2', 'strong', ~kvn, nE, Y, ct>)
+                 ) @ #i2 )
+            case GW_2_strong
+            solve( GW1( $GW, $ECU, ~kvn, ~kid, ~x, ~dk.1,
+                        <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, o2
+                   ) ▶₀ #i2 )
+              case GW_1
+              by contradiction /* cyclic */
+            qed
+          qed
+        next
+          case case_2
+          solve( GW_Commit( g2, e2, v2, o2, s2,
+                            comb(kmac(~kid,
+                                      h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                         'M2', 'strong', ~kvn, nE, Y, ct>),
+                                      'auth'),
+                                 kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                      h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                         'M2', 'strong', ~kvn, nE, Y, ct>),
+                                      'kem')),
+                            h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                               'M2', 'strong', ~kvn, nE, Y, ct>)
+                 ) @ #i2 )
+            case GW_2_strong
+            solve( GW1( $GW, $ECU, ~kvn, ~kid, ~x, ~dk.1,
+                        <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, o2
+                   ) ▶₀ #i2 )
+              case GW_1
+              by contradiction /* cyclic */
+            qed
+          qed
+        qed
+      qed
+    next
+      case GW_2_weak
+      solve( GW1( $GW, $ECU, v, kid, ~x, ~dk, m1, 'both' ) ▶₀ #i )
+        case GW_1
+        solve( GW_Commit( g2, e2, v2, o2, s2,
+                          comb(kmac(~kid,
+                                    h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                       'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                    'auth'),
+                               kmac(ssw,
+                                    h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                       'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                    'kem')),
+                          h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                             'M2', 'weak', ~kvn, nE, 'none', ssw>)
+               ) @ #i2 )
+          case GW_2_weak
+          solve( GW1( $GW, $ECU, ~kvn, ~kid, ~x.1, ~dk.1,
+                      <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'both'
+                 ) ▶₀ #i2 )
+            case GW_1
+            by contradiction /* cyclic */
+          qed
+        qed
+      qed
+    qed
+  next
+    case case_2
+    solve( GW_Commit( g, e, v, o, s, k, t ) @ #i )
+      case GW_2_strong
+      solve( GW1( $GW, $ECU, v, kid, ~x, ~dk, m1, o ) ▶₀ #i )
+        case GW_1
+        solve( ($offer = 'strong')  ∥ ($offer = 'both') )
+          case case_1
+          solve( GW_Commit( g2, e2, v2, o2, s2,
+                            comb(kmac(~kid,
+                                      h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                         'M2', 'strong', ~kvn, nE, Y, ct>),
+                                      'auth'),
+                                 kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                      h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                         'M2', 'strong', ~kvn, nE, Y, ct>),
+                                      'kem')),
+                            h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                               'M2', 'strong', ~kvn, nE, Y, ct>)
+                 ) @ #i2 )
+            case GW_2_strong
+            solve( GW1( $GW, $ECU, ~kvn, ~kid, ~x, ~dk.1,
+                        <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, o2
+                   ) ▶₀ #i2 )
+              case GW_1
+              by contradiction /* cyclic */
+            qed
+          qed
+        next
+          case case_2
+          solve( GW_Commit( g2, e2, v2, o2, s2,
+                            comb(kmac(~kid,
+                                      h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                         'M2', 'strong', ~kvn, nE, Y, ct>),
+                                      'auth'),
+                                 kmac(h(<z, z.1, Y, 'g'^~x, 'xwing'>),
+                                      h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                         'M2', 'strong', ~kvn, nE, Y, ct>),
+                                      'kem')),
+                            h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                               'M2', 'strong', ~kvn, nE, Y, ct>)
+                 ) @ #i2 )
+            case GW_2_strong
+            solve( GW1( $GW, $ECU, ~kvn, ~kid, ~x, ~dk.1,
+                        <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, o2
+                   ) ▶₀ #i2 )
+              case GW_1
+              by contradiction /* cyclic */
+            qed
+          qed
+        qed
+      qed
+    next
+      case GW_2_weak
+      solve( GW1( $GW, $ECU, v, kid, ~x, ~dk, m1, 'both' ) ▶₀ #i )
+        case GW_1
+        solve( GW_Commit( g2, e2, v2, o2, s2,
+                          comb(kmac(~kid,
+                                    h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                       'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                    'auth'),
+                               kmac(ssw,
+                                    h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                       'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                    'kem')),
+                          h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                             'M2', 'weak', ~kvn, nE, 'none', ssw>)
+               ) @ #i2 )
+          case GW_2_weak
+          solve( GW1( $GW, $ECU, ~kvn, ~kid, ~x.1, ~dk.1,
+                      <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'both'
+                 ) ▶₀ #i2 )
+            case GW_1
+            by contradiction /* cyclic */
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma inj_agreement_ECU:
+  all-traces
+  "∀ g e v o s k t #i.
+    ((ECU_Commit( e, g, v, o, s, k, t ) @ #i) ∧
+     (¬(∃ #r. (RevealKID( g, e, v ) @ #r) ∧ (#r < #i)))) ⇒
+    ((∃ #j. (GW_Commit( g, e, v, o, s, k, t ) @ #j) ∧ (#j < #i)) ∧
+     (¬(∃ g2 e2 v2 o2 s2 #i2.
+         (ECU_Commit( e2, g2, v2, o2, s2, k, t ) @ #i2) ∧ (¬(#i2 = #i)))))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ g e v o s k t #i.
+  (ECU_Commit( e, g, v, o, s, k, t ) @ #i)
+ ∧
+  (∀ #r. (RevealKID( g, e, v ) @ #r) ⇒ ¬(#r < #i)) ∧
+  (((∀ #j. (GW_Commit( g, e, v, o, s, k, t ) @ #j) ⇒ ¬(#j < #i)) ∨
+    (∃ g2 e2 v2 o2 s2 #i2.
+      (ECU_Commit( e2, g2, v2, o2, s2, k, t ) @ #i2) ∧ ¬(#i2 = #i))))"
+*/
+simplify
+solve( (∀ #j.
+         (GW_Commit( $GW, $ECU, v, o, s, k, t ) @ #j) ⇒ ¬(#j < #i))  ∥
+       (∃ g2 e2 v2 o2 s2 #i2.
+         (ECU_Commit( e2, g2, v2, o2, s2, k, t ) @ #i2) ∧ ¬(#i2 = #i)) )
+  case case_1
+  solve( ECU1( $ECU, $GW, v, o, s, k, t ) ▶₀ #i )
+    case ECU_1_strong
+    solve( (o = 'strong')  ∥ (o = 'both') )
+      case case_1
+      solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                      h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                         'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                                      'auth'),
+                                 kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                                      h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                         'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                                      'kem')),
+                            'conf', 'child'),
+                       <'GW', 
+                        h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                           'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+                       >,
+                       'kc')
+             ) @ #vk.10 )
+        case GW_2_strong
+        by contradiction /* from formulas */
+      next
+        case c_kmac
+        solve( !KU( h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 
+                       'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+               ) @ #vk.24 )
+          case c_h
+          solve( !KU( kmac(~kid,
+                           <$GW, $ECU, 'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'mac1')
+                 ) @ #vk.24 )
+            case GW_1
+            solve( !KU( kmac(comb(kmac(~kid,
+                                       h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                          'v2', 'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                       'auth'),
+                                  kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                       h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                          'v2', 'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                       'kem')),
+                             'conf', 'child')
+                   ) @ #vk.28 )
+              case c_kmac
+              solve( !KU( comb(kmac(~kid,
+                                    h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                       'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                    'auth'),
+                               kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                    h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                       'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                    'kem'))
+                     ) @ #vk.40 )
+                case c_comb
+                solve( !KU( kmac(~kid,
+                                 h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                    'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                 'auth')
+                       ) @ #vk.43 )
+                  case c_kmac
+                  solve( !KU( ~kid ) @ #vk.45 )
+                    case Reveal_KID
+                    by contradiction /* from formulas */
+                  qed
+                qed
+              qed
+            qed
+          next
+            case c_kmac
+            solve( !KU( ~kid ) @ #vk.42 )
+              case Reveal_KID
+              by contradiction /* from formulas */
+            qed
+          qed
+        qed
+      qed
+    next
+      case case_2
+      solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                      h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                         'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                                      'auth'),
+                                 kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                                      h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                         'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                                      'kem')),
+                            'conf', 'child'),
+                       <'GW', 
+                        h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                           'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+                       >,
+                       'kc')
+             ) @ #vk.10 )
+        case GW_2_strong
+        by contradiction /* from formulas */
+      next
+        case c_kmac
+        solve( !KU( h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 
+                       'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+               ) @ #vk.24 )
+          case c_h
+          solve( !KU( kmac(~kid, <$GW, $ECU, 'v2', 'M1', 'both', ~kvn, nG, X, ek>,
+                           'mac1')
+                 ) @ #vk.23 )
+            case GW_1
+            solve( !KU( kmac(comb(kmac(~kid,
+                                       h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                          'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                       'auth'),
+                                  kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                       h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                          'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                       'kem')),
+                             'conf', 'child')
+                   ) @ #vk.27 )
+              case c_kmac
+              solve( !KU( comb(kmac(~kid,
+                                    h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                       'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                    'auth'),
+                               kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                    h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                       'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                    'kem'))
+                     ) @ #vk.41 )
+                case c_comb
+                solve( !KU( kmac(~kid,
+                                 h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                    'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                 'auth')
+                       ) @ #vk.44 )
+                  case c_kmac
+                  solve( !KU( ~kid ) @ #vk.46 )
+                    case Reveal_KID
+                    by contradiction /* from formulas */
+                  qed
+                qed
+              qed
+            qed
+          next
+            case c_kmac
+            solve( !KU( ~kid ) @ #vk.43 )
+              case Reveal_KID
+              by contradiction /* from formulas */
+            qed
+          qed
+        qed
+      qed
+    qed
+  next
+    case ECU_1_weak
+    solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                    h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                                       ~kvn, ~nE, 'none', ~ssw>),
+                                    'auth'),
+                               kmac(~ssw,
+                                    h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                                       ~kvn, ~nE, 'none', ~ssw>),
+                                    'kem')),
+                          'conf', 'child'),
+                     <'GW', 
+                      h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                         ~kvn, ~nE, 'none', ~ssw>)
+                     >,
+                     'kc')
+           ) @ #vk.8 )
+      case GW_2_weak
+      by contradiction /* from formulas */
+    next
+      case c_kmac
+      solve( !KU( h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 
+                     'M2', 'weak', ~kvn, ~nE, 'none', ~ssw>)
+             ) @ #vk.24 )
+        case c_h
+        solve( !KU( kmac(~kid, <$GW, $ECU, 'v2', 'M1', 'both', ~kvn, nG, X, ek>,
+                         'mac1')
+               ) @ #vk.23 )
+          case GW_1
+          solve( !KU( kmac(comb(kmac(~kid,
+                                     h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                        'M2', 'weak', ~kvn, ~nE, 'none', ~ssw>),
+                                     'auth'),
+                                kmac(~ssw,
+                                     h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                        'M2', 'weak', ~kvn, ~nE, 'none', ~ssw>),
+                                     'kem')),
+                           'conf', 'child')
+                 ) @ #vk.27 )
+            case c_kmac
+            solve( !KU( comb(kmac(~kid,
+                                  h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                     'M2', 'weak', ~kvn, ~nE, 'none', ~ssw>),
+                                  'auth'),
+                             kmac(~ssw,
+                                  h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                     'M2', 'weak', ~kvn, ~nE, 'none', ~ssw>),
+                                  'kem'))
+                   ) @ #vk.41 )
+              case c_comb
+              solve( !KU( kmac(~kid,
+                               h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                  'M2', 'weak', ~kvn, ~nE, 'none', ~ssw>),
+                               'auth')
+                     ) @ #vk.44 )
+                case c_kmac
+                solve( !KU( ~kid ) @ #vk.46 )
+                  case Reveal_KID
+                  by contradiction /* from formulas */
+                qed
+              qed
+            qed
+          qed
+        next
+          case c_kmac
+          solve( !KU( ~kid ) @ #vk.43 )
+            case Reveal_KID
+            by contradiction /* from formulas */
+          qed
+        qed
+      qed
+    qed
+  qed
+next
+  case case_2
+  solve( (#i2 < #i)  ∥ (#i < #i2) )
+    case case_1
+    solve( ECU1( $ECU, $GW, v, o, s, k, t ) ▶₀ #i )
+      case ECU_1_strong
+      solve( (o = 'strong')  ∥ (o = 'both') )
+        case case_1
+        solve( ECU1( $ECU.1, $GW.1, v2, o2, s2,
+                     comb(kmac(~kid,
+                               h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                  'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                               'auth'),
+                          kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                               h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                  'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                               'kem')),
+                     h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                        'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+               ) ▶₀ #i2 )
+          case ECU_1_strong
+          by contradiction /* cyclic */
+        qed
+      next
+        case case_2
+        solve( ECU1( $ECU.1, $GW.1, v2, o2, s2,
+                     comb(kmac(~kid,
+                               h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                  'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                               'auth'),
+                          kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                               h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                  'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                               'kem')),
+                     h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                        'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+               ) ▶₀ #i2 )
+          case ECU_1_strong
+          by contradiction /* cyclic */
+        qed
+      qed
+    next
+      case ECU_1_weak
+      solve( ECU1( $ECU.1, $GW.1, v2, o2, s2,
+                   comb(kmac(~kid,
+                             h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                                ~kvn, ~nE, 'none', ~ssw>),
+                             'auth'),
+                        kmac(~ssw,
+                             h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                                ~kvn, ~nE, 'none', ~ssw>),
+                             'kem')),
+                   h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                      ~kvn, ~nE, 'none', ~ssw>)
+             ) ▶₀ #i2 )
+        case ECU_1_weak
+        by contradiction /* cyclic */
+      qed
+    qed
+  next
+    case case_2
+    solve( ECU1( $ECU, $GW, v, o, s, k, t ) ▶₀ #i )
+      case ECU_1_strong
+      solve( (o = 'strong')  ∥ (o = 'both') )
+        case case_1
+        solve( ECU1( $ECU.1, $GW.1, v2, o2, s2,
+                     comb(kmac(~kid,
+                               h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                  'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                               'auth'),
+                          kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                               h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                  'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                               'kem')),
+                     h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                        'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+               ) ▶₀ #i2 )
+          case ECU_1_strong
+          by contradiction /* cyclic */
+        qed
+      next
+        case case_2
+        solve( ECU1( $ECU.1, $GW.1, v2, o2, s2,
+                     comb(kmac(~kid,
+                               h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                  'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                               'auth'),
+                          kmac(h(<~sspq, z, 'g'^~y, X, 'xwing'>),
+                               h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                                  'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                               'kem')),
+                     h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                        'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+               ) ▶₀ #i2 )
+          case ECU_1_strong
+          by contradiction /* cyclic */
+        qed
+      qed
+    next
+      case ECU_1_weak
+      solve( ECU1( $ECU.1, $GW.1, v2, o2, s2,
+                   comb(kmac(~kid,
+                             h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                                ~kvn, ~nE, 'none', ~ssw>),
+                             'auth'),
+                        kmac(~ssw,
+                             h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                                ~kvn, ~nE, 'none', ~ssw>),
+                             'kem')),
+                   h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, nG, X, ek>, 'v2', 'M2', 'weak', 
+                      ~kvn, ~nE, 'none', ~ssw>)
+             ) ▶₀ #i2 )
+        case ECU_1_weak
+        by contradiction /* cyclic */
+      qed
+    qed
+  qed
+qed
+
+lemma no_downgrade_GW:
+  all-traces
+  "∀ g e v o k t #i #c.
+    ((GW_Commit( g, e, v, o, 'weak', k, t ) @ #i) ∧
+     (Cap( e, 'strong' ) @ #c)) ⇒
+    (∃ #r. (RevealKID( g, e, v ) @ #r) ∧ (#r < #i))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ g e v o k t #i #c.
+  (GW_Commit( g, e, v, o, 'weak', k, t ) @ #i) ∧ (Cap( e, 'strong' ) @ #c)
+ ∧
+  ∀ #r. (RevealKID( g, e, v ) @ #r) ⇒ ¬(#r < #i)"
+*/
+simplify
+solve( GW_Commit( g, e, v, o, 'weak', k, t ) @ #i )
+  case GW_2_weak
+  solve( GW1( $GW, $ECU, v, kid, ~x, ~dk, m1, 'both' ) ▶₀ #i )
+    case GW_1
+    solve( Cap( $ECU, 'strong' ) @ #c )
+      case Cap_Strong
+      solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                      h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                         'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                      'auth'),
+                                 kmac(ssw,
+                                      h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                         'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                      'kem')),
+                            'conf', 'child'),
+                       <'ECU', 
+                        h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                           'M2', 'weak', ~kvn, nE, 'none', ssw>)
+                       >,
+                       'kc')
+             ) @ #vk.14 )
+        case c_kmac
+        solve( !KU( h(<$GW, $ECU, 
+                       <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 'weak', 
+                       ~kvn, nE, 'none', ssw>)
+               ) @ #vk.19 )
+          case c_h
+          solve( !KU( kmac(comb(kmac(~kid,
+                                     h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                        'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                     'auth'),
+                                kmac(ssw,
+                                     h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                        'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                     'kem')),
+                           'conf', 'child')
+                 ) @ #vk.19 )
+            case c_kmac
+            solve( !KU( comb(kmac(~kid,
+                                  h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                     'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                  'auth'),
+                             kmac(ssw,
+                                  h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                     'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                  'kem'))
+                   ) @ #vk.36 )
+              case c_comb
+              solve( !KU( kmac(~kid,
+                               h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                  'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                               'auth')
+                     ) @ #vk.39 )
+                case c_kmac
+                solve( !KU( ~kid ) @ #vk.41 )
+                  case Reveal_KID
+                  by contradiction /* from formulas */
+                qed
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma no_downgrade_ECU:
+  all-traces
+  "∀ g e v o k t #i #c.
+    ((ECU_Commit( e, g, v, o, 'weak', k, t ) @ #i) ∧
+     (Cap( e, 'strong' ) @ #c)) ⇒
+    (⊥)"
+/*
+guarded formula characterizing all counter-examples:
+"∃ g e v o k t #i #c.
+  (ECU_Commit( e, g, v, o, 'weak', k, t ) @ #i) ∧
+  (Cap( e, 'strong' ) @ #c)"
+*/
+simplify
+by solve( ECU1( $ECU, $GW, v, o, 'weak', k, t ) ▶₀ #i )
+
+lemma weak_suite_has_no_pfs:
+  exists-trace
+  "∃ g e v o k t #i #r #j.
+    (((GW_Commit( g, e, v, o, 'weak', k, t ) @ #i) ∧
+      (RevealKID( g, e, v ) @ #r)) ∧
+     (#i < #r)) ∧
+    (K( k ) @ #j)"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ g e v o k t #i #r #j.
+  (GW_Commit( g, e, v, o, 'weak', k, t ) @ #i) ∧
+  (RevealKID( g, e, v ) @ #r) ∧
+  (K( k ) @ #j)
+ ∧
+  #i < #r"
+*/
+simplify
+solve( !KID( $GW, $ECU, v, kid ) ▶₀ #r )
+  case Provision
+  solve( GW_Commit( $GW, $ECU, ~kvn, o, 'weak', k, t ) @ #i )
+    case GW_2_weak
+    solve( GW1( $GW, $ECU, ~kvn, kid, ~x, ~dk, m1, 'both' ) ▶₀ #i )
+      case GW_1
+      solve( !KU( comb(kmac(~kid,
+                            h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                               'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                            'auth'),
+                       kmac(ssw,
+                            h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                               'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                            'kem'))
+             ) @ #vk )
+        case c_comb
+        solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                        h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                           'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                        'auth'),
+                                   kmac(ssw,
+                                        h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                           'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                        'kem')),
+                              'conf', 'child'),
+                         <'ECU', 
+                          h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                             'M2', 'weak', ~kvn, nE, 'none', ssw>)
+                         >,
+                         'kc')
+               ) @ #vk.15 )
+          case c_kmac
+          solve( !KU( h(<$GW, $ECU, 
+                         <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 'weak', 
+                         ~kvn, nE, 'none', ssw>)
+                 ) @ #vk.22 )
+            case c_h
+            solve( !KU( kmac(~kid,
+                             h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                             'auth')
+                   ) @ #vk.20 )
+              case c_kmac
+              solve( !KU( kmac(ssw,
+                               h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                  'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                               'kem')
+                     ) @ #vk.24 )
+                case c_kmac
+                solve( !KU( kmac(comb(kmac(~kid,
+                                           h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                              'v2', 'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                           'auth'),
+                                      kmac(ssw,
+                                           h(<$GW, $ECU, <'v2', 'M1', 'both', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 
+                                              'v2', 'M2', 'weak', ~kvn, nE, 'none', ssw>),
+                                           'kem')),
+                                 'conf', 'child')
+                       ) @ #vk.27 )
+                  case c_kmac
+                  solve( !KU( ~kid ) @ #vk.39 )
+                    case Reveal_KID
+                    solve( !KU( ~kvn ) @ #vk.20 )
+                      case Provision
+                      solve( !KU( ~nG ) @ #vk.36 )
+                        case GW_1
+                        solve( !KU( 'g'^~x ) @ #vk.38 )
+                          case GW_1
+                          solve( !KU( pk(~dk) ) @ #vk.39 )
+                            case GW_1
+                            SOLVED // trace found
+                          qed
+                        qed
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma both_broken_no_pfs:
+  exists-trace
+  "∃ g e v o k t #i #r #a #b #j.
+    (((((GW_Commit( g, e, v, o, 'strong', k, t ) @ #i) ∧
+        (RevealKID( g, e, v ) @ #r)) ∧
+       (#i < #r)) ∧
+      (BreakDH( t ) @ #a)) ∧
+     (BreakKEM( t ) @ #b)) ∧
+    (K( k ) @ #j)"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ g e v o k t #i #r #a #b #j.
+  (GW_Commit( g, e, v, o, 'strong', k, t ) @ #i) ∧
+  (RevealKID( g, e, v ) @ #r) ∧
+  (BreakDH( t ) @ #a) ∧
+  (BreakKEM( t ) @ #b) ∧
+  (K( k ) @ #j)
+ ∧
+  #i < #r"
+*/
+simplify
+solve( !KID( $GW, $ECU, v, kid ) ▶₀ #r )
+  case Provision
+  solve( !Eph( t, y, sspq ) ▶₀ #a )
+    case ECU_1_strong
+    solve( (offer = 'strong')  ∥ (offer = 'both') )
+      case case_1
+      solve( !Eph( h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 
+                      'v2', 'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>),
+                   y.1, sspq.1
+             ) ▶₀ #b )
+        case ECU_1_strong
+        solve( GW_Commit( $GW.1, $ECU.1, ~kvn.1, o, 'strong', k,
+                          h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, 'v2', 'M2', 
+                             'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, ek)>)
+               ) @ #i )
+          case GW_2_strong
+          solve( GW1( $GW, $ECU, ~kvn, kid, ~x, ~dk,
+                      <'v2', 'M1', 'strong', ~kvn, nG, X, ek>, o
+                 ) ▶₀ #i )
+            case GW_1
+            solve( !KU( comb(kmac(~kid,
+                                  h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                     'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                  'auth'),
+                             kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                  h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                     'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                  'kem'))
+                   ) @ #vk )
+              case c_comb
+              solve( !KU( kmac(~kid,
+                               h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                  'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                               'auth')
+                     ) @ #vk.28 )
+                case c_kmac
+                solve( !KU( h(<$GW, $ECU, 
+                               <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 'M2', 
+                               'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>)
+                       ) @ #vk.31 )
+                  case c_h
+                  solve( !KU( kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>),
+                                   h(<$GW, $ECU, <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, pk(~dk)>, 'v2', 
+                                      'M2', 'strong', ~kvn, ~nE, 'g'^~y, aenc(~sspq, pk(~dk))>),
+                                   'kem')
+                         ) @ #vk.31 )
+                    case c_kmac
+                    solve( !KU( h(<~sspq, 'g'^(~x*~y), 'g'^~y, 'g'^~x, 'xwing'>) ) @ #vk.38 )
+                      case c_h
+                      solve( !KU( 'g'^(~x*~y) ) @ #vk.45 )
+                        case GW_1
+                        solve( !KU( ~kvn ) @ #vk.21 )
+                          case GW_1
+                          solve( ($offer = 'strong')  ∥ ($offer = 'both') )
+                            case case_1
+                            solve( !KU( ~nE ) @ #vk.35 )
+                              case ECU_1_strong
+                              solve( !KU( ~nG ) @ #vk.31 )
+                                case GW_1
+                                solve( !KU( ~kid ) @ #vk.40 )
+                                  case Reveal_KID
+                                  solve( !KU( ~sspq ) @ #vk.45 )
+                                    case Break_MLKEM
+                                    solve( !KU( ~y ) @ #vk.47 )
+                                      case Break_X25519
+                                      solve( !KU( kmac(~kid,
+                                                       <$GW, $ECU, 'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, 
+                                                        pk(~dk)>,
+                                                       'mac1')
+                                             ) @ #vk.37 )
+                                        case GW_1
+                                        solve( !KU( 'g'^~y ) @ #vk.40 )
+                                          case ECU_1_strong
+                                          solve( !KU( aenc(~sspq, pk(~dk)) ) @ #vk.41 )
+                                            case ECU_1_strong
+                                            solve( !KU( kmac(kmac(comb(kmac(~kid,
+                                                                            h(<$GW, $ECU, 
+                                                                               <'v2', 'M1', 'strong', ~kvn, 
+                                                                                ~nG, 'g'^~x, pk(~dk)>, 
+                                                                               'v2', 'M2', 'strong', ~kvn, 
+                                                                               ~nE, 'g'^~y, 
+                                                                               aenc(~sspq, pk(~dk))>),
+                                                                            'auth'),
+                                                                       kmac(h(<~sspq, 'g'^(~x*~y), 'g'^~y, 
+                                                                               'g'^~x, 'xwing'>),
+                                                                            h(<$GW, $ECU, 
+                                                                               <'v2', 'M1', 'strong', ~kvn, 
+                                                                                ~nG, 'g'^~x, pk(~dk)>, 
+                                                                               'v2', 'M2', 'strong', ~kvn, 
+                                                                               ~nE, 'g'^~y, 
+                                                                               aenc(~sspq, pk(~dk))>),
+                                                                            'kem')),
+                                                                  'conf', 'child'),
+                                                             <'ECU', 
+                                                              h(<$GW, $ECU, 
+                                                                 <'v2', 'M1', 'strong', ~kvn, ~nG, 'g'^~x, 
+                                                                  pk(~dk)>, 
+                                                                 'v2', 'M2', 'strong', ~kvn, ~nE, 'g'^~y, 
+                                                                 aenc(~sspq, pk(~dk))>)
+                                                             >,
+                                                             'kc')
+                                                   ) @ #vk.42 )
+                                              case ECU_1_strong
+                                              solve( !KU( 'g'^~x ) @ #vk.28 )
+                                                case GW_1
+                                                solve( !KU( pk(~dk) ) @ #vk.41 )
+                                                  case GW_1
+                                                  SOLVED // trace found
+                                                qed
+                                              qed
+                                            qed
+                                          qed
+                                        qed
+                                      qed
+                                    qed
+                                  qed
+                                qed
+                              qed
+                            qed
+                          qed
+                        qed
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* All wellformedness checks were successful. */
+
+/*
+Generated from:
+Tamarin version 1.10.0
+Maude version 3.2 (unsupported)
+Git revision: cb62c305f8c8b8c1e664152aa33c95b7b8d5ef32 (with uncommited changes), branch: HEAD
+Compiled at: 2027-01-01 20:37:23.962716424 UTC
+*/
+
+end
+
+==============================================================================
+summary of summaries:
+
+analyzed: hpqc_v2_handshake.spthy
+
+  processing time: 30.58s
+  
+  exec_strong (exists-trace): verified (16 steps)
+  exec_weak (exists-trace): verified (15 steps)
+  secrecy_GW (all-traces): verified (32 steps)
+  secrecy_ECU (all-traces): verified (39 steps)
+  pfs_hybrid_GW (all-traces): verified (84 steps)
+  pfs_hybrid_ECU (all-traces): verified (106 steps)
+  inj_agreement_GW (all-traces): verified (57 steps)
+  inj_agreement_ECU (all-traces): verified (54 steps)
+  no_downgrade_GW (all-traces): verified (11 steps)
+  no_downgrade_ECU (all-traces): verified (2 steps)
+  weak_suite_has_no_pfs (exists-trace): verified (16 steps)
+  both_broken_no_pfs (exists-trace): verified (27 steps)
+
+==============================================================================

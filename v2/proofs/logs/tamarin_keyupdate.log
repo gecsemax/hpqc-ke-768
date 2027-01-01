@@ -1,0 +1,258 @@
+theory HPQC_v2_KeyUpdate begin
+
+// Function signature and definition of the equational theory E
+
+builtins: natural-numbers
+functions: fst/1, kmac/2, pair/2, snd/1, unwrap/2, wrap/2
+equations:
+    fst(<x.1, x.2>) = x.1,
+    snd(<x.1, x.2>) = x.2,
+    unwrap(wrap(m, k), k) = m
+
+
+
+
+
+/* looping facts with injective instances: Cur/4 */
+
+
+
+rule (modulo E) Device:
+   [ Fr( ~kdev ) ] --[ Dev( $D ) ]-> [ !DevKey( $D, ~kdev ) ]
+
+  /* has exactly the trivial AC variant */
+
+restriction OneDev:
+  "∀ d #i #j. ((Dev( d ) @ #i) ∧ (Dev( d ) @ #j)) ⇒ (#i = #j)"
+  // safety formula
+
+rule (modulo E) Reveal_Dev:
+   [ !DevKey( $D, k ) ] --[ RevealDev( $D ) ]-> [ Out( k ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Slot:
+   [ !DevKey( $D, k ), Fr( ~s ) ]
+  --[ Slot( $D, $P ) ]->
+   [ Cur( ~s, $D, $P, %1 ) ]
+
+  /* has exactly the trivial AC variant */
+
+restriction OneSlot:
+  "∀ d p #i #j. ((Slot( d, p ) @ #i) ∧ (Slot( d, p ) @ #j)) ⇒ (#i = #j)"
+  // safety formula
+
+rule (modulo E) Issue:
+   [ !DevKey( $G, kg ), !DevKey( $E, ke ), Fr( ~kid ), Fr( ~r ), In( %n ) ]
+  --[ Issue( $G, $E, %n, ~kid ) ]->
+   [
+   Out( <<$G, $E, %n, ~r>, wrap(~kid, kmac(kg, <$G, $E, %n, ~r>)), 
+         kmac(kmac(kg, <$G, $E, %n, ~r>),
+              <'tag', wrap(~kid, kmac(kg, <$G, $E, %n, ~r>))>)
+        >
+   ),
+   Out( <<$E, $G, %n, ~r>, wrap(~kid, kmac(ke, <$E, $G, %n, ~r>)), 
+         kmac(kmac(ke, <$E, $G, %n, ~r>),
+              <'tag', wrap(~kid, kmac(ke, <$E, $G, %n, ~r>))>)
+        >
+   )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Authenticate:
+   [
+   !DevKey( $D, k ),
+   In( <<$D, $P, %n, r>, wrap(kid, kmac(k, <$D, $P, %n, r>)), 
+        kmac(kmac(k, <$D, $P, %n, r>),
+             <'tag', wrap(kid, kmac(k, <$D, $P, %n, r>))>)
+       >
+   )
+   ]
+  --[ Authentic( $D, $P, %n, kid ) ]->
+   [ Valid( $D, $P, %n, kid ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Install:
+   [ Valid( $D, $P, %n, kid )[-], Cur( ~s, $D, $P, %m )[+] ]
+  --[ Install( $D, $P, %n, kid ), InSlot( ~s, %n, kid ), Less( %m, %n ) ]->
+   [ Cur( ~s, $D, $P, %n ) ]
+
+  // loop breaker: [1]
+  /* has exactly the trivial AC variant */
+
+restriction Less:
+  "∀ x y #i. (Less( x, y ) @ #i) ⇒ (x ⊏ y)"
+  // safety formula
+
+lemma exec:
+  exists-trace
+  "∃ g e n k #i #j.
+    ((Install( g, e, n, k ) @ #i) ∧ (Install( e, g, n, k ) @ #j)) ∧
+    (¬(∃ d #r. RevealDev( d ) @ #r))"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ g e n k #i #j.
+  (Install( g, e, n, k ) @ #i) ∧ (Install( e, g, n, k ) @ #j)
+ ∧
+  ∀ d #r. (RevealDev( d ) @ #r) ⇒ ⊥"
+*/
+simplify
+solve( Valid( $D, $P, %n, k )[-] ▶₀ #i )
+  case Authenticate
+  solve( !KU( wrap(k, kmac(~kdev, <$D, $P, %n, r>)) ) @ #vk.9 )
+    case Issue_case_1
+    solve( Valid( $P, $D, %n, ~kid )[-] ▶₀ #j )
+      case Authenticate
+      solve( !KU( wrap(~kid, kmac(~kdev.1, <$P, $D, %n, r.1>)) ) @ #vk.17 )
+        case Issue_case_1
+        solve( Cur( ~s, $D, $D, %m )[+] ▶₁ #i )
+          case Slot
+          solve( Cur( ~s.1, $D, $D, %m )[+] ▶₁ #j )
+            case Slot
+            solve( !KU( ~r ) @ #vk.8 )
+              case Issue
+              solve( !KU( kmac(kmac(~kdev, <$D, $D, %n, ~r>),
+                               <'tag', wrap(~kid, kmac(~kdev, <$D, $D, %n, ~r>))>)
+                     ) @ #vk.9 )
+                case Issue
+                solve( %1 ⊏ %n )
+                  case SubtermSplit1
+                  SOLVED // trace found
+                qed
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma authentic:
+  all-traces
+  "∀ d p n k #i.
+    (Install( d, p, n, k ) @ #i) ⇒
+    (((∃ #j. (Issue( d, p, n, k ) @ #j) ∧ (#j < #i)) ∨
+      (∃ #j. (Issue( p, d, n, k ) @ #j) ∧ (#j < #i))) ∨
+     (∃ #r. (RevealDev( d ) @ #r) ∧ (#r < #i)))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ d p n k #i.
+  (Install( d, p, n, k ) @ #i)
+ ∧
+  (∀ #j. (Issue( d, p, n, k ) @ #j) ⇒ ¬(#j < #i)) ∧
+  (∀ #j. (Issue( p, d, n, k ) @ #j) ⇒ ¬(#j < #i)) ∧
+  (∀ #r. (RevealDev( d ) @ #r) ⇒ ¬(#r < #i))"
+*/
+simplify
+solve( Valid( $D, $P, %n, k )[-] ▶₀ #i )
+  case Authenticate
+  solve( !KU( wrap(k, kmac(~kdev, <$D, $P, %n, r>)) ) @ #vk.9 )
+    case Issue_case_1
+    by contradiction /* from formulas */
+  next
+    case Issue_case_2
+    by contradiction /* from formulas */
+  next
+    case c_wrap
+    solve( !KU( kmac(kmac(~kdev, <$D, $P, %n, r>),
+                     <'tag', wrap(k, kmac(~kdev, <$D, $P, %n, r>))>)
+           ) @ #vk.10 )
+      case Issue_case_1
+      by contradiction /* from formulas */
+    next
+      case Issue_case_2
+      by contradiction /* from formulas */
+    next
+      case c_kmac
+      solve( !KU( kmac(~kdev, <$D, $P, %n, r>) ) @ #vk.13 )
+        case c_kmac
+        solve( !KU( ~kdev ) @ #vk.15 )
+          case Reveal_Dev
+          by contradiction /* from formulas */
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma kid_secret:
+  all-traces
+  "∀ g e n k #i.
+    (((Issue( g, e, n, k ) @ #i) ∧ (¬(∃ #r. RevealDev( g ) @ #r))) ∧
+     (¬(∃ #r. RevealDev( e ) @ #r))) ⇒
+    (¬(∃ #j. K( k ) @ #j))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ g e n k #i.
+  (Issue( g, e, n, k ) @ #i)
+ ∧
+  (∀ #r. (RevealDev( g ) @ #r) ⇒ ⊥) ∧
+  (∀ #r. (RevealDev( e ) @ #r) ⇒ ⊥) ∧
+  (∃ #j. (K( k ) @ #j))"
+*/
+simplify
+solve( !DevKey( $G, kg ) ▶₀ #i )
+  case Device
+  solve( !DevKey( $E, ke ) ▶₁ #i )
+    case Device
+    solve( !KU( ~kid ) @ #vk.1 )
+      case Issue_case_1
+      solve( !KU( kmac(~kdev, <$G, $E, %n, ~r>) ) @ #vk.2 )
+        case c_kmac
+        solve( !KU( ~kdev ) @ #vk.4 )
+          case Reveal_Dev
+          by contradiction /* from formulas */
+        qed
+      qed
+    next
+      case Issue_case_2
+      solve( !KU( kmac(~kdev.1, <$E, $G, %n, ~r>) ) @ #vk.2 )
+        case c_kmac
+        solve( !KU( ~kdev.1 ) @ #vk.4 )
+          case Reveal_Dev
+          by contradiction /* from formulas */
+        qed
+      qed
+    qed
+  qed
+qed
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* All wellformedness checks were successful. */
+
+/*
+Generated from:
+Tamarin version 1.10.0
+Maude version 3.2 (unsupported)
+Git revision: cb62c305f8c8b8c1e664152aa33c95b7b8d5ef32 (with uncommited changes), branch: HEAD
+Compiled at: 2027-01-01 20:37:23.962716424 UTC
+*/
+
+end
+
+==============================================================================
+summary of summaries:
+
+analyzed: hpqc_v2_keyupdate.spthy
+
+  processing time: 49.79s
+  
+  exec (exists-trace): verified (11 steps)
+  authentic (all-traces): verified (11 steps)
+  kid_secret (all-traces): verified (10 steps)
+
+==============================================================================

@@ -1,0 +1,2106 @@
+<!DOCTYPE html>
+<html lang="en" class="Internet-Draft">
+<head>
+<meta charset="utf-8">
+<meta content="Common,Latin" name="scripts">
+<meta content="initial-scale=1.0" name="viewport">
+<title>HPQC-KE/768: Hybrid Post-Quantum Key Establishment for Constrained Broadcast Buses such as CAN FD</title>
+<meta content="Max Gecse" name="author">
+<meta content="
+       This document specifies HPQC-KE/768 version 2, a three-message authenticated key establishment protocol for two nodes on a bus with small frames, such as a gateway and an electronic control unit on Controller Area Network with Flexible Data-Rate (CAN FD). It uses the X-Wing hybrid key encapsulation mechanism (X25519 and ML-KEM-768) and authenticates both nodes with a pre-shared symmetric key, so that no post-quantum signature or certificate is transferred. The document also specifies suite negotiation, error handling, and the provisioning and replacement of the pre-shared key. 
+       The protocol has not been reviewed by an independent party. 
+    " name="description">
+<meta content="xml2rfc 3.35.0" name="generator">
+<meta content="post-quantum" name="keyword">
+<meta content="CAN FD" name="keyword">
+<meta content="SecOC" name="keyword">
+<meta content="X-Wing" name="keyword">
+<meta content="draft-gecse-hpqc-ke-768-00" name="ietf.draft">
+<!-- Generator version information:
+  xml2rfc 3.35.0
+    Python 3.13.18
+    ConfigArgParse 1.10.2
+    google-i18n-address 3.1.1
+    intervaltree 3.2.1
+    Jinja2 3.1.6
+    lxml 6.1.3
+    natsort 8.4.0
+    platformdirs 4.13.5
+    pycountry 26.2.16
+    pypdf 6.21.4
+    PyYAML 6.0.3
+    requests 2.34.2
+    wcwidth 0.9.7
+-->
+<link href="draft-gecse-hpqc-ke-768-00.xml" rel="alternate" type="application/rfc+xml">
+<link href="#copyright" rel="license">
+<style type="text/css">/*
+
+  NOTE: Changes at the bottom of this file overrides some earlier settings.
+
+  Once the style has stabilized and has been adopted as an official RFC style,
+  this can be consolidated so that style settings occur only in one place, but
+  for now the contents of this file consists first of the initial CSS work as
+  provided to the RFC Formatter (xml2rfc) work, followed by itemized and
+  commented changes found necessary during the development of the v3
+  formatters.
+
+*/
+
+/* fonts */
+@import url('https://static.ietf.org/fonts/noto-sans/import.css'); /* Sans-serif */
+@import url('https://static.ietf.org/fonts/noto-serif/import.css'); /* Serif (print) */
+@import url('https://static.ietf.org/fonts/roboto-mono/import.css'); /* Monospace */
+
+:root {
+  --font-sans: 'Noto Sans', Arial, Helvetica, sans-serif;
+  --font-serif: 'Noto Serif', 'Times', 'Times New Roman', serif;
+  --font-mono: 'Roboto Mono', Courier, 'Courier New', monospace;
+}
+
+@viewport {
+  zoom: 1.0;
+}
+@-ms-viewport {
+  width: extend-to-zoom;
+  zoom: 1.0;
+}
+/* general and mobile first */
+html {
+}
+body {
+  max-width: 90%;
+  margin: 1.5em auto;
+  color: #222;
+  background-color: #fff;
+  font-size: 14px;
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  scroll-behavior: smooth;
+  overflow-wrap: break-word;
+}
+.ears {
+  display: none;
+}
+
+/* headings */
+#title, h1, h2, h3, h4, h5, h6 {
+  margin: 1em 0 0.5em;
+  font-weight: bold;
+  line-height: 1.3;
+}
+#title {
+  clear: both;
+  border-bottom: 1px solid #ddd;
+  margin: 0 0 0.5em 0;
+  padding: 1em 0 0.5em;
+}
+.author {
+  padding-bottom: 4px;
+}
+h1 {
+  font-size: 26px;
+  margin: 1em 0;
+}
+h2 {
+  font-size: 22px;
+  margin-top: -20px;  /* provide offset for in-page anchors */
+  padding-top: 33px;
+}
+h3 {
+  font-size: 18px;
+  margin-top: -36px;  /* provide offset for in-page anchors */
+  padding-top: 42px;
+}
+h4 {
+  font-size: 16px;
+  margin-top: -36px;  /* provide offset for in-page anchors */
+  padding-top: 42px;
+}
+h5, h6 {
+  font-size: 14px;
+}
+#n-copyright-notice {
+  border-bottom: 1px solid #ddd;
+  padding-bottom: 1em;
+  margin-bottom: 1em;
+}
+/* general structure */
+p {
+  padding: 0;
+  margin: 0 0 1em 0;
+  text-align: left;
+}
+div, span {
+  position: relative;
+}
+div {
+  margin: 0;
+}
+.alignRight.art-text {
+  background-color: #f9f9f9;
+  border: 1px solid #eee;
+  border-radius: 3px;
+  padding: 1em 1em 0;
+  margin-bottom: 1.5em;
+}
+.alignRight.art-text pre {
+  padding: 0;
+}
+.alignRight {
+  margin: 1em 0;
+}
+.alignRight > *:first-child {
+  border: none;
+  margin: 0;
+  float: right;
+  clear: both;
+}
+.alignRight > *:nth-child(2) {
+  clear: both;
+  display: block;
+  border: none;
+}
+svg {
+  display: block;
+}
+@media print {
+  svg {
+    max-height: 850px;
+    max-width: 660px;
+  }
+}
+svg[font-family~="serif" i], svg [font-family~="serif" i] {
+  font-family: var(--font-serif);
+}
+svg[font-family~="sans-serif" i], svg [font-family~="sans-serif" i] {
+  font-family: var(--font-sans);
+}
+svg[font-family~="monospace" i], svg [font-family~="monospace" i] {
+  font-family: var(--font-mono);
+}
+.alignCenter.art-text {
+  background-color: #f9f9f9;
+  border: 1px solid #eee;
+  border-radius: 3px;
+  padding: 1em 1em 0;
+  margin-bottom: 1.5em;
+}
+.alignCenter.art-text pre {
+  padding: 0;
+}
+.alignCenter {
+  margin: 1em 0;
+}
+.alignCenter > *:first-child {
+  display: table;
+  border: none;
+  margin: 0 auto;
+}
+
+/* lists */
+ol, ul {
+  padding: 0;
+  margin: 0 0 1em 2em;
+}
+ol ol, ul ul, ol ul, ul ol {
+  margin-left: 1em;
+}
+li {
+  margin: 0 0 0.25em 0;
+}
+.ulCompact li {
+  margin: 0;
+}
+ul.empty, .ulEmpty {
+  list-style-type: none;
+}
+ul.empty li, .ulEmpty li {
+  margin-top: 0.5em;
+}
+ul.ulBare, li.ulBare {
+  margin-left: 0em !important;
+}
+ul.compact, .ulCompact,
+ol.compact, .olCompact {
+  line-height: 100%;
+  margin: 0 0 0 2em;
+}
+
+/* definition lists */
+dl {
+}
+dl > dt {
+  float: left;
+  margin-right: 1em;
+}
+/* 
+dl.nohang > dt {
+  float: none;
+}
+*/
+dl > dd {
+  margin-bottom: .8em;
+  min-height: 1.3em;
+}
+dl.compact > dd, .dlCompact > dd {
+  margin-bottom: 0em;
+}
+dl > dd > dl {
+  margin-top: 0.5em;
+  margin-bottom: 0em;
+}
+
+/* links */
+a {
+  text-decoration: none;
+}
+a[href] {
+  color: #22e; /* Arlen: WCAG 2019 */
+}
+a[href]:hover {
+  background-color: #f2f2f2;
+}
+figcaption a[href],
+a[href].selfRef {
+  color: #222;
+}
+/* XXX probably not this:
+a.selfRef:hover {
+  background-color: transparent;
+  cursor: default;
+} */
+
+/* Figures */
+tt, code, pre {
+  background-color: #f9f9f9;
+  font-family: var(--font-mono);
+}
+pre {
+  border: 1px solid #eee;
+  margin: 0;
+  padding: 1em;
+}
+img {
+  max-width: 100%;
+}
+figure {
+  margin: 0;
+}
+figure blockquote {
+  margin: 0.8em 0.4em 0.4em;
+}
+figcaption {
+  font-style: italic;
+  margin: 0 0 1em 0;
+}
+@media screen {
+  pre {
+    overflow-x: auto;
+    max-width: 100%;
+    max-width: calc(100% - 22px);
+  }
+}
+
+/* aside, blockquote */
+aside, blockquote {
+  margin-left: 0;
+  padding: 1.2em 2em;
+}
+blockquote {
+  background-color: #f9f9f9;
+  color: #111; /* Arlen: WCAG 2019 */
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  margin: 1em 0;
+}
+blockquote > *:last-child {
+  margin-bottom: 0;
+}
+cite {
+  display: block;
+  text-align: right;
+  font-style: italic;
+}
+.xref {
+  overflow-wrap: normal;
+}
+
+/* tables */
+table {
+  width: 100%;
+  margin: 0 0 1em;
+  border-collapse: collapse;
+  border: 1px solid #eee;
+}
+th, td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.5em 0.75em;
+}
+th {
+  text-align: left;
+  background-color: #e9e9e9;
+}
+tr:nth-child(2n+1) > td {
+  background-color: #f5f5f5;
+}
+table caption {
+  font-style: italic;
+  margin: 0;
+  padding: 0;
+  text-align: left;
+}
+table p {
+  /* XXX to avoid bottom margin on table row signifiers. If paragraphs should
+     be allowed within tables more generally, it would be far better to select on a class. */
+  margin: 0;
+}
+sub,
+sup {
+ white-space: nowrap;
+}
+
+/* pilcrow */
+a.pilcrow {
+  color: #666; /* Arlen: AHDJ 2019 */
+  text-decoration: none;
+  visibility: hidden;
+  user-select: none;
+  -ms-user-select: none;
+  -o-user-select:none;
+  -moz-user-select: none;
+  -khtml-user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+@media screen {
+  aside:hover > a.pilcrow,
+  p:hover > a.pilcrow,
+  blockquote:hover > a.pilcrow,
+  div:hover > a.pilcrow,
+  li:hover > a.pilcrow,
+  pre:hover > a.pilcrow {
+    visibility: visible;
+  }
+  a.pilcrow:hover {
+    background-color: transparent;
+  }
+}
+
+/* misc */
+hr {
+  border: 0;
+  border-top: 1px solid #eee;
+}
+.bcp14 {
+  font-variant: small-caps;
+}
+
+.role {
+  font-variant: all-small-caps;
+}
+
+/* info block */
+#identifiers {
+  margin: 0;
+  font-size: 0.9em;
+}
+#identifiers dt {
+  width: 3em;
+  clear: left;
+}
+#identifiers dd {
+  float: left;
+  margin-bottom: 0;
+}
+/* Fix PDF info block run off issue */
+@media print {
+  #identifiers dd {
+    max-width: 100%;
+  }
+}
+#identifiers .authors .author {
+  display: inline-block;
+  margin-right: 1.5em;
+}
+#identifiers .authors .org {
+  font-style: italic;
+}
+
+/* The prepared/rendered info at the very bottom of the page */
+.docInfo {
+  color: #666; /* Arlen: WCAG 2019 */
+  font-size: 0.9em;
+  font-style: italic;
+  margin-top: 2em;
+}
+.docInfo .prepared {
+  float: left;
+}
+.docInfo .prepared {
+  float: right;
+}
+
+/* table of contents */
+#toc  {
+  padding: 0.75em 0 2em 0;
+  margin-bottom: 1em;
+}
+nav.toc ul {
+  margin: 0 0.5em 0 0;
+  padding: 0;
+  list-style: none;
+}
+nav.toc li {
+  line-height: 1.3em;
+  margin: 0.75em 0;
+  padding-left: 1.2em;
+  text-indent: -1.2em;
+}
+/* references */
+.references dt {
+  text-align: right;
+  font-weight: bold;
+  min-width: 7em;
+}
+.references dd {
+  margin-left: 8em;
+  overflow: auto;
+}
+
+.refInstance {
+  margin-bottom: 1.25em;
+}
+
+.refSubseries {
+  margin-bottom: 1.25em;
+}
+
+.references .ascii {
+  margin-bottom: 0.25em;
+}
+
+/* index */
+.index ul {
+  margin: 0 0 0 1em;
+  padding: 0;
+  list-style: none;
+}
+.index ul ul {
+  margin: 0;
+}
+.index li {
+  margin: 0;
+  text-indent: -2em;
+  padding-left: 2em;
+  padding-bottom: 5px;
+}
+.indexIndex {
+  margin: 0.5em 0 1em;
+}
+.index a {
+  font-weight: 700;
+}
+/* make the index two-column on all but the smallest screens */
+@media (min-width: 600px) {
+  .index ul {
+    -moz-column-count: 2;
+    -moz-column-gap: 20px;
+  }
+  .index ul ul {
+    -moz-column-count: 1;
+    -moz-column-gap: 0;
+  }
+}
+
+/* authors */
+address.vcard {
+  font-style: normal;
+  margin: 1em 0;
+}
+
+address.vcard .nameRole {
+  font-weight: 700;
+  margin-left: 0;
+}
+address.vcard .label {
+  font-family: var(--font-sans);
+  margin: 0.5em 0;
+}
+address.vcard .type {
+  display: none;
+}
+.alternative-contact {
+  margin: 1.5em 0 1em;
+}
+hr.addr {
+  border-top: 1px dashed;
+  margin: 0;
+  color: #ddd;
+  max-width: calc(100% - 16px);
+}
+
+/* temporary notes */
+.rfcEditorRemove::before {
+  position: absolute;
+  top: 0.2em;
+  right: 0.2em;
+  padding: 0.2em;
+  content: "The RFC Editor will remove this note";
+  color: #9e2a00; /* Arlen: WCAG 2019 */
+  background-color: #ffd; /* Arlen: WCAG 2019 */
+}
+.rfcEditorRemove {
+  position: relative;
+  padding-top: 1.8em;
+  background-color: #ffd; /* Arlen: WCAG 2019 */
+  border-radius: 3px;
+}
+.cref {
+  background-color: #ffd; /* Arlen: WCAG 2019 */
+  padding: 2px 4px;
+}
+.crefSource {
+  font-style: italic;
+}
+/* alternative layout for smaller screens */
+@media screen and (max-width: 1023px) {
+  body {
+    padding-top: 2em;
+  }
+  #title {
+    padding: 1em 0;
+  }
+  h1 {
+    font-size: 24px;
+  }
+  h2 {
+    font-size: 20px;
+    margin-top: -18px;  /* provide offset for in-page anchors */
+    padding-top: 38px;
+  }
+  #identifiers dd {
+    max-width: 60%;
+  }
+  #toc {
+    position: fixed;
+    z-index: 2;
+    top: 0;
+    right: 0;
+    padding: 0;
+    margin: 0;
+    background-color: inherit;
+    border-bottom: 1px solid #ccc;
+  }
+  #toc h2 {
+    margin: -1px 0 0 0;
+    padding: 4px 0 4px 6px;
+    padding-right: 1em;
+    min-width: 190px;
+    font-size: 1.1em;
+    text-align: right;
+    background-color: #444;
+    color: white;
+    cursor: pointer;
+  }
+  #toc h2::before { /* css hamburger */
+    float: right;
+    position: relative;
+    width: 1em;
+    height: 1px;
+    left: -164px;
+    margin: 6px 0 0 0;
+    background: white none repeat scroll 0 0;
+    box-shadow: 0 4px 0 0 white, 0 8px 0 0 white;
+    content: "";
+  }
+  #toc nav {
+    display: none;
+    padding: 0.5em 1em 1em;
+    overflow: auto;
+    height: calc(100vh - 48px);
+    border-left: 1px solid #ddd;
+  }
+}
+
+/* alternative layout for wide screens */
+@media screen and (min-width: 1024px) {
+  body {
+    max-width: 724px;
+    margin: 42px auto;
+    padding-left: 1.5em;
+    padding-right: 29em;
+  }
+  #toc {
+    position: fixed;
+    top: 42px;
+    right: 42px;
+    width: 25%;
+    margin: 0;
+    padding: 0 1em;
+    z-index: 1;
+  }
+  #toc h2 {
+    border-top: none;
+    border-bottom: 1px solid #ddd;
+    font-size: 1em;
+    font-weight: normal;
+    margin: 0;
+    padding: 0.25em 1em 1em 0;
+  }
+  #toc nav {
+    display: block;
+    height: calc(90vh - 84px);
+    bottom: 0;
+    padding: 0.5em 0 0;
+    overflow: auto;
+  }
+  img { /* future proofing */
+    max-width: 100%;
+    height: auto;
+  }
+}
+
+/* pagination */
+@media print {
+  body {
+    width: 100%;
+  }
+  p {
+    orphans: 3;
+    widows: 3;
+  }
+  #n-copyright-notice {
+    border-bottom: none;
+  }
+  #toc, #n-introduction {
+    page-break-before: always;
+  }
+  #toc {
+    border-top: none;
+    padding-top: 0;
+  }
+  figure, pre {
+    page-break-inside: avoid;
+  }
+  figure {
+    overflow: scroll;
+  }
+  .breakable pre {
+    break-inside: auto;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    page-break-after: avoid;
+  }
+  h2+*, h3+*, h4+*, h5+*, h6+* {
+    page-break-before: avoid;
+  }
+  pre {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    font-size: 10pt;
+  }
+  table {
+    border: 1px solid #ddd;
+  }
+  td {
+    border-top: 1px solid #ddd;
+  }
+}
+
+/* This is commented out here, as the string-set: doesn't
+   pass W3C validation currently */
+/*
+.ears thead .left {
+  string-set: ears-top-left content();
+}
+
+.ears thead .center {
+  string-set: ears-top-center content();
+}
+
+.ears thead .right {
+  string-set: ears-top-right content();
+}
+
+.ears tfoot .left {
+  string-set: ears-bottom-left content();
+}
+
+.ears tfoot .center {
+  string-set: ears-bottom-center content();
+}
+
+.ears tfoot .right {
+  string-set: ears-bottom-right content();
+}
+*/
+
+@page :first {
+  padding-top: 0;
+  @top-left {
+    content: normal;
+    border: none;
+  }
+  @top-center {
+    content: normal;
+    border: none;
+  }
+  @top-right {
+    content: normal;
+    border: none;
+  }
+}
+
+@page {
+  size: A4;
+  margin-bottom: 45mm;
+  padding-top: 20px;
+  /* The following is commented out here, but set appropriately by in code, as
+     the content depends on the document */
+  /*
+  @top-left {
+    content: 'Internet-Draft';
+    vertical-align: bottom;
+    border-bottom: solid 1px #ccc;
+  }
+  @top-left {
+    content: string(ears-top-left);
+    vertical-align: bottom;
+    border-bottom: solid 1px #ccc;
+  }
+  @top-center {
+    content: string(ears-top-center);
+    vertical-align: bottom;
+    border-bottom: solid 1px #ccc;
+  }
+  @top-right {
+    content: string(ears-top-right);
+    vertical-align: bottom;
+    border-bottom: solid 1px #ccc;
+  }
+  @bottom-left {
+    content: string(ears-bottom-left);
+    vertical-align: top;
+    border-top: solid 1px #ccc;
+  }
+  @bottom-center {
+    content: string(ears-bottom-center);
+    vertical-align: top;
+    border-top: solid 1px #ccc;
+  }
+  @bottom-right {
+      content: '[Page ' counter(page) ']';
+      vertical-align: top;
+      border-top: solid 1px #ccc;
+  }
+  */
+
+}
+
+/* Changes introduced to fix issues found during implementation */
+/* Make sure links are clickable even if overlapped by following H* */
+a {
+  z-index: 2;
+}
+/* Separate body from document info even without intervening H1 */
+section {
+  clear: both;
+}
+
+
+/* Top align author divs, to avoid names without organization dropping level with org names */
+.author {
+  vertical-align: top;
+}
+
+/* Leave room in document info to show Internet-Draft on one line */
+#identifiers dt {
+  width: 8em;
+}
+
+/* Don't waste quite as much whitespace between label and value in doc info */
+#identifiers dd {
+  margin-left: 1em;
+}
+
+/* Give floating toc a background color (needed when it's a div inside section */
+#toc {
+  background-color: white;
+}
+
+/* Make the collapsed ToC header render white on gray also when it's a link */
+@media screen and (max-width: 1023px) {
+  #toc h2 a,
+  #toc h2 a:link,
+  #toc h2 a:focus,
+  #toc h2 a:hover,
+  #toc a.toplink,
+  #toc a.toplink:hover {
+    color: white;
+    background-color: #444;
+    text-decoration: none;
+  }
+}
+
+/* Give the bottom of the ToC some whitespace */
+@media screen and (min-width: 1024px) {
+  #toc {
+    padding: 0 0 1em 1em;
+  }
+}
+
+/* Style section numbers with more space between number and title */
+.section-number {
+  padding-right: 0.5em;
+}
+
+/* prevent monospace from becoming overly large */
+tt, code, pre {
+  font-size: 95%;
+}
+
+/* Fix the height/width aspect for ascii art*/
+.sourcecode pre,
+.art-text pre {
+  line-height: 1.12;
+}
+
+
+/* Add styling for a link in the ToC that points to the top of the document */
+a.toplink {
+  float: right;
+  margin-right: 0.5em;
+}
+
+/* Fix the dl styling to match the RFC 7992 attributes */
+dl > dt,
+dl.dlParallel > dt {
+  float: left;
+  margin-right: 1em;
+}
+dl.dlNewline > dt {
+  float: none;
+}
+
+/* Provide styling for table cell text alignment */
+table td.text-left,
+table th.text-left {
+  text-align: left;
+}
+table td.text-center,
+table th.text-center {
+  text-align: center;
+}
+table td.text-right,
+table th.text-right {
+  text-align: right;
+}
+
+/* Make the alternative author contact information look less like just another
+   author, and group it closer with the primary author contact information */
+.alternative-contact {
+  margin: 0.5em 0 0.25em 0;
+}
+address .non-ascii {
+  margin: 0 0 0 2em;
+}
+
+/* With it being possible to set tables with alignment
+  left, center, and right, { width: 100%; } does not make sense */
+table {
+  width: auto;
+}
+
+/* Avoid reference text that sits in a block with very wide left margin,
+   because of a long floating dt label.*/
+.references dd {
+  overflow: visible;
+}
+
+/* Control caption placement */
+caption {
+  caption-side: bottom;
+}
+
+/* Limit the width of the author address vcard, so names in right-to-left
+   script don't end up on the other side of the page. */
+
+address.vcard {
+  max-width: 30em;
+  margin-right: auto;
+}
+
+/* For address alignment dependent on LTR or RTL scripts */
+address div.left {
+  text-align: left;
+}
+address div.right {
+  text-align: right;
+}
+
+/* Provide table alignment support.  We can't use the alignX classes above
+   since they do unwanted things with caption and other styling. */
+table.right {
+ margin-left: auto;
+ margin-right: 0;
+}
+table.center {
+ margin-left: auto;
+ margin-right: auto;
+}
+table.left {
+ margin-left: 0;
+ margin-right: auto;
+}
+
+/* Give the table caption label the same styling as the figcaption */
+caption a[href] {
+  color: #222;
+}
+
+@media print {
+  .toplink {
+    display: none;
+  }
+
+  /* avoid overwriting the top border line with the ToC header */
+  #toc {
+    padding-top: 1px;
+  }
+
+  /* Avoid page breaks inside dl and author address entries */
+  .vcard {
+    page-break-inside: avoid;
+  }
+
+}
+/* Tweak the bcp14 keyword presentation */
+.bcp14 {
+  font-variant: small-caps;
+  font-weight: bold;
+  font-size: 0.9em;
+}
+/* Tweak the invisible space above H* in order not to overlay links in text above */
+ h2 {
+  margin-top: -18px;  /* provide offset for in-page anchors */
+  padding-top: 31px;
+ }
+ h3 {
+  margin-top: -18px;  /* provide offset for in-page anchors */
+  padding-top: 24px;
+ }
+ h4 {
+  margin-top: -18px;  /* provide offset for in-page anchors */
+  padding-top: 24px;
+ }
+/* Float artwork pilcrow to the right */
+@media screen {
+  .artwork a.pilcrow {
+    display: block;
+    line-height: 0.7;
+    margin-top: 0.15em;
+  }
+}
+/* Make pilcrows on dd visible */
+@media screen {
+  dd:hover > a.pilcrow {
+    visibility: visible;
+  }
+}
+/* Make the placement of figcaption match that of a table's caption
+   by removing the figure's added bottom margin */
+.alignLeft.art-text,
+.alignCenter.art-text,
+.alignRight.art-text {
+   margin-bottom: 0;
+}
+.alignLeft,
+.alignCenter,
+.alignRight {
+  margin: 1em 0 0 0;
+}
+/* In print, the pilcrow won't show on hover, so prevent it from taking up space,
+   possibly even requiring a new line */
+@media print {
+  a.pilcrow {
+    display: none;
+  }
+}
+/* Styling for the external metadata */
+div#external-metadata {
+  background-color: #eee;
+  padding: 0.5em;
+  margin-bottom: 0.5em;
+  display: none;
+}
+div#internal-metadata {
+  padding: 0.5em;                       /* to match the external-metadata padding */
+}
+/* Styling for title RFC Number */
+h1#rfcnum {
+  clear: both;
+  margin: 0 0 -1em;
+  padding: 1em 0 0 0;
+}
+/* Make .olPercent look the same as <ol><li> */
+dl.olPercent > dd {
+  margin-bottom: 0.25em;
+  min-height: initial;
+}
+/* Give aside some styling to set it apart */
+aside {
+  border-left: 1px solid #ddd;
+  margin: 1em 0 1em 2em;
+  padding: 0.2em 2em;
+}
+aside > dl,
+aside > ol,
+aside > ul,
+aside > table,
+aside > p {
+  margin-bottom: 0.5em;
+}
+/* Additional page break settings */
+@media print {
+  figcaption, table caption {
+    page-break-before: avoid;
+  }
+  table {
+    page-break-inside: avoid;
+  }
+}
+/* Font size adjustments for print */
+@media print {
+  body  { font-size: 10pt;      line-height: normal; max-width: 96%; }
+  h1    { font-size: 1.72em;    padding-top: 1.5em; } /* 1*1.2*1.2*1.2 */
+  h2    { font-size: 1.44em;    padding-top: 1.5em; } /* 1*1.2*1.2 */
+  h3    { font-size: 1.2em;     padding-top: 1.5em; } /* 1*1.2 */
+  h4    { font-size: 1em;       padding-top: 1.5em; }
+  h5, h6 { font-size: 1em;      margin: initial; padding: 0.5em 0 0.3em; }
+}
+/* Sourcecode margin in print, when there's no pilcrow */
+@media print {
+  .artwork,
+  .artwork > pre,
+  .sourcecode {
+    margin-bottom: 1em;
+  }
+}
+/* Avoid narrow tables forcing too narrow table captions, which may render badly */
+table {
+  min-width: 20em;
+}
+/* ol type a */
+ol.type-a { list-style-type: lower-alpha; }
+ol.type-A { list-style-type: upper-alpha; }
+ol.type-i { list-style-type: lower-roman; }
+ol.type-I { list-style-type: upper-roman; }
+/* Apply the print table and row borders in general, on request from the RPC,
+and increase the contrast between border and odd row background slightly */
+table {
+  border: 1px solid #ddd;
+}
+td {
+  border-top: 1px solid #ddd;
+}
+tr {
+  break-inside: avoid;
+}
+tr:nth-child(2n+1) > td {
+  background-color: #f8f8f8;
+}
+/* Use style rules to govern display of the TOC. */
+@media screen and (max-width: 1023px) {
+  #toc nav { display: none; }
+  #toc.active nav { display: block; }
+}
+/* Add support for keepWithNext */
+.keepWithNext {
+  break-after: avoid-page;
+  break-after: avoid-page;
+}
+/* Add support for keepWithPrevious */
+.keepWithPrevious {
+  break-before: avoid-page;
+}
+/* Change the approach to avoiding breaks inside artwork etc. */
+figure, pre, table, .artwork, .sourcecode  {
+  break-before: auto;
+  break-after: auto;
+}
+/* Avoid breaks between <dt> and <dd> */
+dl {
+  break-before: auto;
+  break-inside: auto;
+}
+dt {
+  break-before: auto;
+  break-after: avoid-page;
+}
+dd {
+  break-before: avoid-page;
+  break-after: auto;
+  orphans: 3;
+  widows: 3
+}
+span.break, dd.break {
+  margin-bottom: 0;
+  min-height: 0;
+  break-before: auto;
+  break-inside: auto;
+  break-after: auto;
+}
+/* Undo break-before ToC */
+@media print {
+  #toc {
+    break-before: auto;
+  }
+}
+/* Text in compact lists should not get extra bottom margin space,
+   since that would makes the list not compact */
+ul.compact p, .ulCompact p,
+ol.compact p, .olCompact p {
+ margin: 0;
+}
+/* But the list as a whole needs the extra space at the end */
+section ul.compact,
+section .ulCompact,
+section ol.compact,
+section .olCompact {
+  margin-bottom: 1em;                    /* same as p not within ul.compact etc. */
+}
+/* The tt and code background above interferes with for instance table cell
+   backgrounds.  Changed to something a bit more selective. */
+tt, code {
+  background-color: transparent;
+}
+p tt, p code, li tt, li code, dt tt, dt code {
+  background-color: #f8f8f8;
+}
+/* Tweak the pre margin -- 0px doesn't come out well */
+pre {
+   margin-top: 0.5px;
+}
+/* Tweak the compact list text */
+ul.compact, .ulCompact,
+ol.compact, .olCompact,
+dl.compact, .dlCompact {
+  line-height: normal;
+}
+/* Don't add top margin for nested lists */
+li > ul, li > ol, li > dl,
+dd > ul, dd > ol, dd > dl,
+dl > dd > dl {
+  margin-top: initial;
+}
+/* Elements that should not be rendered on the same line as a <dt> */
+/* This should match the element list in writer.text.TextWriter.render_dl() */
+dd > div.artwork:first-child,
+dd > aside:first-child,
+dd > blockquote:first-child,
+dd > figure:first-child,
+dd > ol:first-child,
+dd > div.sourcecode:first-child,
+dd > table:first-child,
+dd > ul:first-child {
+  clear: left;
+}
+/* fix for weird browser behaviour when <dd/> is empty */
+dt+dd:empty::before{
+  content: "\00a0";
+}
+/* Make paragraph spacing inside <li> smaller than in body text, to fit better within the list */
+li > p {
+  margin-bottom: 0.5em
+}
+/* Don't let p margin spill out from inside list items */
+li > p:last-of-type:only-child {
+  margin-bottom: 0;
+}
+</style>
+<link href="rfc-local.css" rel="stylesheet" type="text/css">
+<script type="application/javascript">async function addMetadata(){try{const e=document.styleSheets[0].cssRules;for(let t=0;t<e.length;t++)if(/#identifiers/.exec(e[t].selectorText)){const a=e[t].cssText.replace("#identifiers","#external-updates");document.styleSheets[0].insertRule(a,document.styleSheets[0].cssRules.length)}}catch(e){console.log(e)}const e=document.getElementById("external-metadata");if(e)try{var t,a="",o=function(e){const t=document.getElementsByTagName("meta");for(let a=0;a<t.length;a++)if(t[a].getAttribute("name")===e)return t[a].getAttribute("content");return""}("rfc.number");if(o){t="https://www.rfc-editor.org/rfc/rfc"+o+".json";try{const e=await fetch(t);a=await e.json()}catch(e){t=document.URL.indexOf("html")>=0?document.URL.replace(/html$/,"json"):document.URL+".json";const o=await fetch(t);a=await o.json()}}if(!a)return;e.style.display="block";const s="",d="https://datatracker.ietf.org/doc",n="https://datatracker.ietf.org/ipr/search",c="https://www.rfc-editor.org/info",l=a.doc_id.toLowerCase(),i=a.doc_id.slice(0,3).toLowerCase(),f=a.doc_id.slice(3).replace(/^0+/,""),u={status:"Status",obsoletes:"Obsoletes",obsoleted_by:"Obsoleted By",updates:"Updates",updated_by:"Updated By",see_also:"See Also",errata_url:"Errata"};let h="<dl style='overflow:hidden' id='external-updates'>";["status","obsoletes","obsoleted_by","updates","updated_by","see_also","errata_url"].forEach(e=>{if("status"==e){a[e]=a[e].toLowerCase();var t=a[e].split(" "),o=t.length,w="",p=1;for(let e=0;e<o;e++)p<o?w=w+r(t[e])+" ":w+=r(t[e]),p++;a[e]=w}else if("obsoletes"==e||"obsoleted_by"==e||"updates"==e||"updated_by"==e){var g,m="",b=1;g=a[e].length;for(let t=0;t<g;t++)a[e][t]&&(a[e][t]=String(a[e][t]).toLowerCase(),m=b<g?m+"<a href='"+s+"/rfc/".concat(a[e][t])+"'>"+a[e][t].slice(3)+"</a>, ":m+"<a href='"+s+"/rfc/".concat(a[e][t])+"'>"+a[e][t].slice(3)+"</a>",b++);a[e]=m}else if("see_also"==e){var y,L="",C=1;y=a[e].length;for(let t=0;t<y;t++)if(a[e][t]){a[e][t]=String(a[e][t]);var _=a[e][t].slice(0,3),v=a[e][t].slice(3).replace(/^0+/,"");L=C<y?"RFC"!=_?L+"<a href='"+s+"/info/"+_.toLowerCase().concat(v.toLowerCase())+"'>"+_+" "+v+"</a>, ":L+"<a href='"+s+"/info/"+_.toLowerCase().concat(v.toLowerCase())+"'>"+v+"</a>, ":"RFC"!=_?L+"<a href='"+s+"/info/"+_.toLowerCase().concat(v.toLowerCase())+"'>"+_+" "+v+"</a>":L+"<a href='"+s+"/info/"+_.toLowerCase().concat(v.toLowerCase())+"'>"+v+"</a>",C++}a[e]=L}else if("errata_url"==e){var R="";R=a[e]?R+"<a href='"+a[e]+"'>Errata exist</a> | <a href='"+d+"/"+l+"'>Datatracker</a>| <a href='"+n+"/?"+i+"="+f+"&submit="+i+"'>IPR</a> | <a href='"+c+"/"+l+"'>Info page</a>":"<a href='"+d+"/"+l+"'>Datatracker</a> | <a href='"+n+"/?"+i+"="+f+"&submit="+i+"'>IPR</a> | <a href='"+c+"/"+l+"'>Info page</a>",a[e]=R}""!=a[e]?"Errata"==u[e]?h+=`<dt>More info:</dt><dd>${a[e]}</dd>`:h+=`<dt>${u[e]}:</dt><dd>${a[e]}</dd>`:"Errata"==u[e]&&(h+=`<dt>More info:</dt><dd>${a[e]}</dd>`)}),h+="</dl>",e.innerHTML=h}catch(e){console.log(e)}else console.log("Could not locate metadata <div> element");function r(e){return e.charAt(0).toUpperCase()+e.slice(1)}}window.removeEventListener("load",addMetadata),window.addEventListener("load",addMetadata);</script>
+</head>
+<body class="xml2rfc">
+<table class="ears">
+<thead><tr>
+<td class="left">Internet-Draft</td>
+<td class="center">HPQC-KE/768</td>
+<td class="right">January 2027</td>
+</tr></thead>
+<tfoot><tr>
+<td class="left">Gecse</td>
+<td class="center">Expires 5 July 2027</td>
+<td class="right">[Page]</td>
+</tr></tfoot>
+</table>
+<div id="external-metadata" class="document-information"></div>
+<div id="internal-metadata" class="document-information">
+<dl id="identifiers">
+<dt class="label-workgroup">Workgroup:</dt>
+<dd class="workgroup">Network Working Group</dd>
+<dt class="label-internet-draft">Internet-Draft:</dt>
+<dd class="internet-draft">draft-gecse-hpqc-ke-768-00</dd>
+<dt class="label-published">Published:</dt>
+<dd class="published">
+<time datetime="2027-01-01" class="published">1 January 2027</time>
+    </dd>
+<dt class="label-intended-status">Intended Status:</dt>
+<dd class="intended-status">Experimental</dd>
+<dt class="label-expires">Expires:</dt>
+<dd class="expires"><time datetime="2027-07-05">5 July 2027</time></dd>
+<dt class="label-authors">Author:</dt>
+<dd class="authors">
+<div class="author">
+      <div class="author-name">M. Gecse</div>
+<div class="org">BlackAnalytica Research</div>
+</div>
+</dd>
+</dl>
+</div>
+<h1 id="title">HPQC-KE/768: Hybrid Post-Quantum Key Establishment for Constrained Broadcast Buses such as CAN FD</h1>
+<section id="section-abstract">
+      <h2 id="abstract"><a href="#abstract" class="selfRef">Abstract</a></h2>
+<p id="section-abstract-1">This document specifies HPQC-KE/768 version 2, a three-message authenticated key establishment protocol for two nodes on a bus with small frames, such as a gateway and an electronic control unit on Controller Area Network with Flexible Data-Rate (CAN FD). It uses the X-Wing hybrid key encapsulation mechanism (X25519 and ML-KEM-768) and authenticates both nodes with a pre-shared symmetric key, so that no post-quantum signature or certificate is transferred. The document also specifies suite negotiation, error handling, and the provisioning and replacement of the pre-shared key.<a href="#section-abstract-1" class="pilcrow">¶</a></p>
+<p id="section-abstract-2">The protocol has not been reviewed by an independent party.<a href="#section-abstract-2" class="pilcrow">¶</a></p>
+</section>
+<div id="status-of-memo">
+<section id="section-boilerplate.1">
+        <h2 id="name-status-of-this-memo">
+<a href="#name-status-of-this-memo" class="section-name selfRef">Status of This Memo</a>
+        </h2>
+<p id="section-boilerplate.1-1">
+        This Internet-Draft is submitted in full conformance with the
+        provisions of BCP 78 and BCP 79.<a href="#section-boilerplate.1-1" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.1-2">
+        Internet-Drafts are working documents of the Internet Engineering Task
+        Force (IETF). Note that other groups may also distribute working
+        documents as Internet-Drafts. The list of current Internet-Drafts is
+        at <span><a href="https://datatracker.ietf.org/drafts/current/">https://datatracker.ietf.org/drafts/current/</a></span>.<a href="#section-boilerplate.1-2" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.1-3">
+        Internet-Drafts are draft documents valid for a maximum of six months
+        and may be updated, replaced, or obsoleted by other documents at any
+        time. It is inappropriate to use Internet-Drafts as reference
+        material or to cite them other than as "work in progress."<a href="#section-boilerplate.1-3" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.1-4">
+        This Internet-Draft will expire on 5 July 2027.<a href="#section-boilerplate.1-4" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="copyright">
+<section id="section-boilerplate.2">
+        <h2 id="name-copyright-notice">
+<a href="#name-copyright-notice" class="section-name selfRef">Copyright Notice</a>
+        </h2>
+<p id="section-boilerplate.2-1">
+            Copyright (c) 2027 IETF Trust and the persons identified as the
+            document authors. All rights reserved.<a href="#section-boilerplate.2-1" class="pilcrow">¶</a></p>
+<p id="section-boilerplate.2-2">
+            This document is subject to BCP 78 and the IETF Trust's Legal
+            Provisions Relating to IETF Documents
+            (<span><a href="https://trustee.ietf.org/license-info">https://trustee.ietf.org/license-info</a></span>) in effect on the date of
+            publication of this document. Please review these documents
+            carefully, as they describe your rights and restrictions with
+            respect to this document.<a href="#section-boilerplate.2-2" class="pilcrow">¶</a></p>
+</section>
+</div>
+<div id="toc">
+<section id="section-toc.1">
+        <a href="#" onclick="scroll(0,0)" class="toplink">▲</a><h2 id="name-table-of-contents">
+<a href="#name-table-of-contents" class="section-name selfRef">Table of Contents</a>
+        </h2>
+<nav class="toc"><ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.1">
+            <p id="section-toc.1-1.1.1" class="keepWithNext"><a href="#section-1" class="auto internal xref">1</a>.  <a href="#name-introduction" class="internal xref">Introduction</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.1.2.1">
+                <p id="section-toc.1-1.1.2.1.1" class="keepWithNext"><a href="#section-1.1" class="auto internal xref">1.1</a>.  <a href="#name-applicability" class="internal xref">Applicability</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.2">
+            <p id="section-toc.1-1.2.1" class="keepWithNext"><a href="#section-2" class="auto internal xref">2</a>.  <a href="#name-conventions-and-definitions" class="internal xref">Conventions and Definitions</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3">
+            <p id="section-toc.1-1.3.1"><a href="#section-3" class="auto internal xref">3</a>.  <a href="#name-suites" class="internal xref">Suites</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.3.2.1">
+                <p id="section-toc.1-1.3.2.1.1"><a href="#section-3.1" class="auto internal xref">3.1</a>.  <a href="#name-x-wing" class="internal xref">X-Wing</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4">
+            <p id="section-toc.1-1.4.1"><a href="#section-4" class="auto internal xref">4</a>.  <a href="#name-message-formats" class="internal xref">Message Formats</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.1">
+                <p id="section-toc.1-1.4.2.1.1"><a href="#section-4.1" class="auto internal xref">4.1</a>.  <a href="#name-common-header" class="internal xref">Common Header</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.2">
+                <p id="section-toc.1-1.4.2.2.1"><a href="#section-4.2" class="auto internal xref">4.2</a>.  <a href="#name-m1-gw-to-ecu-1256-octets" class="internal xref">M1, GW to ECU, 1256 octets</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.3">
+                <p id="section-toc.1-1.4.2.3.1"><a href="#section-4.3" class="auto internal xref">4.3</a>.  <a href="#name-m2-ecu-to-gw-1160-octets" class="internal xref">M2, ECU to GW, 1160 octets</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.4">
+                <p id="section-toc.1-1.4.2.4.1"><a href="#section-4.4" class="auto internal xref">4.4</a>.  <a href="#name-m3-gw-to-ecu-24-octets" class="internal xref">M3, GW to ECU, 24 octets</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.5">
+                <p id="section-toc.1-1.4.2.5.1"><a href="#section-4.5" class="auto internal xref">4.5</a>.  <a href="#name-alert-8-octets" class="internal xref">Alert, 8 octets</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.4.2.6">
+                <p id="section-toc.1-1.4.2.6.1"><a href="#section-4.6" class="auto internal xref">4.6</a>.  <a href="#name-transport-on-can-fd" class="internal xref">Transport on CAN FD</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5">
+            <p id="section-toc.1-1.5.1"><a href="#section-5" class="auto internal xref">5</a>.  <a href="#name-handshake" class="internal xref">Handshake</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.1">
+                <p id="section-toc.1-1.5.2.1.1"><a href="#section-5.1" class="auto internal xref">5.1</a>.  <a href="#name-key-schedule" class="internal xref">Key Schedule</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.2">
+                <p id="section-toc.1-1.5.2.2.1"><a href="#section-5.2" class="auto internal xref">5.2</a>.  <a href="#name-gw-processing" class="internal xref">GW Processing</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.3">
+                <p id="section-toc.1-1.5.2.3.1"><a href="#section-5.3" class="auto internal xref">5.3</a>.  <a href="#name-ecu-processing" class="internal xref">ECU Processing</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6">
+            <p id="section-toc.1-1.6.1"><a href="#section-6" class="auto internal xref">6</a>.  <a href="#name-error-handling" class="internal xref">Error Handling</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.1">
+                <p id="section-toc.1-1.6.2.1.1"><a href="#section-6.1" class="auto internal xref">6.1</a>.  <a href="#name-timers-and-retransmission" class="internal xref">Timers and Retransmission</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.6.2.2">
+                <p id="section-toc.1-1.6.2.2.1"><a href="#section-6.2" class="auto internal xref">6.2</a>.  <a href="#name-key-activation" class="internal xref">Key Activation</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7">
+            <p id="section-toc.1-1.7.1"><a href="#section-7" class="auto internal xref">7</a>.  <a href="#name-identity-key-life-cycle" class="internal xref">Identity Key Life Cycle</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7.2.1">
+                <p id="section-toc.1-1.7.2.1.1"><a href="#section-7.1" class="auto internal xref">7.1</a>.  <a href="#name-requirements" class="internal xref">Requirements</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7.2.2">
+                <p id="section-toc.1-1.7.2.2.1"><a href="#section-7.2" class="auto internal xref">7.2</a>.  <a href="#name-key-update-message" class="internal xref">Key Update Message</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.7.2.3">
+                <p id="section-toc.1-1.7.2.3.1"><a href="#section-7.3" class="auto internal xref">7.3</a>.  <a href="#name-replacing-an-ecu-in-the-wor" class="internal xref">Replacing an ECU in the Workshop</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8">
+            <p id="section-toc.1-1.8.1"><a href="#section-8" class="auto internal xref">8</a>.  <a href="#name-security-considerations" class="internal xref">Security Considerations</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.1">
+                <p id="section-toc.1-1.8.2.1.1"><a href="#section-8.1" class="auto internal xref">8.1</a>.  <a href="#name-model-and-goals" class="internal xref">Model and Goals</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.2">
+                <p id="section-toc.1-1.8.2.2.1"><a href="#section-8.2" class="auto internal xref">8.2</a>.  <a href="#name-hybrid-key-and-standard-mod" class="internal xref">Hybrid Key and Standard-Model Argument</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.3">
+                <p id="section-toc.1-1.8.2.3.1"><a href="#section-8.3" class="auto internal xref">8.3</a>.  <a href="#name-symbolic-analysis" class="internal xref">Symbolic Analysis</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.4">
+                <p id="section-toc.1-1.8.2.4.1"><a href="#section-8.4" class="auto internal xref">8.4</a>.  <a href="#name-limits" class="internal xref">Limits</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.8.2.5">
+                <p id="section-toc.1-1.8.2.5.1"><a href="#section-8.5" class="auto internal xref">8.5</a>.  <a href="#name-implementation" class="internal xref">Implementation</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.9">
+            <p id="section-toc.1-1.9.1"><a href="#section-9" class="auto internal xref">9</a>.  <a href="#name-iana-considerations" class="internal xref">IANA Considerations</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.10">
+            <p id="section-toc.1-1.10.1"><a href="#section-10" class="auto internal xref">10</a>. <a href="#name-implementation-status" class="internal xref">Implementation Status</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11">
+            <p id="section-toc.1-1.11.1"><a href="#section-11" class="auto internal xref">11</a>. <a href="#name-references" class="internal xref">References</a></p>
+<ul class="compact toc ulBare ulEmpty">
+<li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11.2.1">
+                <p id="section-toc.1-1.11.2.1.1"><a href="#section-11.1" class="auto internal xref">11.1</a>.  <a href="#name-normative-references" class="internal xref">Normative References</a></p>
+</li>
+              <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.11.2.2">
+                <p id="section-toc.1-1.11.2.2.1"><a href="#section-11.2" class="auto internal xref">11.2</a>.  <a href="#name-informative-references" class="internal xref">Informative References</a></p>
+</li>
+            </ul>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.12">
+            <p id="section-toc.1-1.12.1"><a href="#appendix-A" class="auto internal xref">Appendix A</a>.  <a href="#name-test-vectors" class="internal xref">Test Vectors</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.13">
+            <p id="section-toc.1-1.13.1"><a href="#appendix-B" class="auto internal xref">Appendix B</a>.  <a href="#name-changes-from-version-1" class="internal xref">Changes from Version 1</a></p>
+</li>
+          <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.14">
+            <p id="section-toc.1-1.14.1"><a href="#appendix-C" class="auto internal xref"></a><a href="#name-authors-address" class="internal xref">Author's Address</a></p>
+</li>
+        </ul>
+</nav>
+</section>
+</div>
+<div id="intro">
+<section id="section-1">
+      <h2 id="name-introduction">
+<a href="#section-1" class="section-number selfRef">1. </a><a href="#name-introduction" class="section-name selfRef">Introduction</a>
+      </h2>
+<p id="section-1-1">In-vehicle message authentication, for example AUTOSAR Secure Onboard Communication (SecOC) <span>[<a href="#SECOC" class="cite xref">SECOC</a>]</span>, presupposes that the communicating nodes share a symmetric key. Distributing that key with elliptic-curve methods alone leaves recorded traffic exposed to a future quantum computer. Post-quantum signatures and certificates are several kilobytes long, while a CAN FD frame carries at most 64 octets.<a href="#section-1-1" class="pilcrow">¶</a></p>
+<p id="section-1-2">HPQC-KE/768 avoids signatures. Each pair of nodes holds a 256-bit identity key (K_ID) inside a hardware security module (HSM). K_ID authenticates an ephemeral hybrid key encapsulation. The handshake takes 40 CAN FD data frames.<a href="#section-1-2" class="pilcrow">¶</a></p>
+<p id="section-1-3">Version 2 replaces version 1, which was published only as a preprint. The versions do not interoperate. Differences are listed in <a href="#changes" class="auto internal xref">Appendix B</a>.<a href="#section-1-3" class="pilcrow">¶</a></p>
+<section id="section-1.1">
+        <h3 id="name-applicability">
+<a href="#section-1.1" class="section-number selfRef">1.1. </a><a href="#name-applicability" class="section-name selfRef">Applicability</a>
+        </h3>
+<p id="section-1.1-1">The protocol is intended for two nodes that are provisioned by a common authority and can protect a symmetric key. It is not intended for the open Internet, where protocols with certificate-based authentication are appropriate.<a href="#section-1.1-1" class="pilcrow">¶</a></p>
+</section>
+</section>
+</div>
+<section id="section-2">
+      <h2 id="name-conventions-and-definitions">
+<a href="#section-2" class="section-number selfRef">2. </a><a href="#name-conventions-and-definitions" class="section-name selfRef">Conventions and Definitions</a>
+      </h2>
+<p id="section-2-1">The key words "<span class="bcp14">MUST</span>", "<span class="bcp14">MUST NOT</span>", "<span class="bcp14">REQUIRED</span>", "<span class="bcp14">SHALL</span>", "<span class="bcp14">SHALL NOT</span>", "<span class="bcp14">SHOULD</span>", "<span class="bcp14">SHOULD NOT</span>", "<span class="bcp14">RECOMMENDED</span>", "<span class="bcp14">NOT RECOMMENDED</span>", "<span class="bcp14">MAY</span>", and "<span class="bcp14">OPTIONAL</span>" in this document are to be interpreted as described in BCP 14 <span>[<a href="#RFC2119" class="cite xref">RFC2119</a>]</span> <span>[<a href="#RFC8174" class="cite xref">RFC8174</a>]</span> when, and only when, they appear in all capitals, as shown here.<a href="#section-2-1" class="pilcrow">¶</a></p>
+<p id="section-2-2">All integers are unsigned and in network byte order. "||" is concatenation, XOR is bitwise exclusive or. Lengths are in octets unless stated otherwise.<a href="#section-2-2" class="pilcrow">¶</a></p>
+<span class="break"></span><dl class="dlParallel" id="section-2-3">
+        <dt id="section-2-3.1">GW:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-3.2">gateway, the initiator.<a href="#section-2-3.2" class="pilcrow">¶</a>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-3.3">ECU:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-3.4">electronic control unit, the responder.<a href="#section-2-3.4" class="pilcrow">¶</a>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-3.5">ID_GW, ID_ECU:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-3.6">8-octet device identifiers, known to both nodes from provisioning.<a href="#section-2-3.6" class="pilcrow">¶</a>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-3.7">K_ID:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-3.8">32-octet identity key of one GW/ECU pair.<a href="#section-2-3.8" class="pilcrow">¶</a>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-3.9">KVN:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-3.10">32-bit version number of K_ID. 0 means "no key".<a href="#section-2-3.10" class="pilcrow">¶</a>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-3.11">K_DEV:</dt>
+        <dd style="margin-left: 1.5em" id="section-2-3.12">32-octet device key shared by one HSM and the provisioning backend.<a href="#section-2-3.12" class="pilcrow">¶</a>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-3.13">KMAC(K, X, n, S):</dt>
+        <dd style="margin-left: 1.5em" id="section-2-3.14">KMAC256 <span>[<a href="#SP800-185" class="cite xref">SP800-185</a>]</span> with key K, message X, output of n octets, and customization string "HPQC-KE/768 v2 " || S, encoded in ASCII without a terminator.<a href="#section-2-3.14" class="pilcrow">¶</a>
+</dd>
+        <dd class="break"></dd>
+<dt id="section-2-3.15">SHA3(X):</dt>
+        <dd style="margin-left: 1.5em" id="section-2-3.16">SHA3-256 <span>[<a href="#FIPS202" class="cite xref">FIPS202</a>]</span>.<a href="#section-2-3.16" class="pilcrow">¶</a>
+</dd>
+      <dd class="break"></dd>
+</dl>
+</section>
+<div id="suites">
+<section id="section-3">
+      <h2 id="name-suites">
+<a href="#section-3" class="section-number selfRef">3. </a><a href="#name-suites" class="section-name selfRef">Suites</a>
+      </h2>
+<p id="section-3-1">A suite is one bit of a 16-bit mask.<a href="#section-3-1" class="pilcrow">¶</a></p>
+<span id="name-suites-2"></span><div id="tab-suites">
+<table class="center" id="table-1">
+        <caption>
+<a href="#table-1" class="selfRef">Table 1</a>:
+<a href="#name-suites-2" class="selfRef">Suites</a>
+        </caption>
+<thead>
+          <tr>
+            <th class="text-left" rowspan="1" colspan="1">Bit mask</th>
+            <th class="text-left" rowspan="1" colspan="1">Key encapsulation</th>
+            <th class="text-left" rowspan="1" colspan="1">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">0x0001</td>
+            <td class="text-left" rowspan="1" colspan="1">X-Wing (X25519, ML-KEM-768)</td>
+            <td class="text-left" rowspan="1" colspan="1">mandatory to implement</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">0x0002-0x4000</td>
+            <td class="text-left" rowspan="1" colspan="1">unassigned</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <span class="bcp14">MUST NOT</span> be sent</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">0x8000</td>
+            <td class="text-left" rowspan="1" colspan="1">test suite without security</td>
+            <td class="text-left" rowspan="1" colspan="1">
+              <span class="bcp14">MUST NOT</span> be present in production builds</td>
+          </tr>
+        </tbody>
+      </table>
+</div>
+<section id="section-3.1">
+        <h3 id="name-x-wing">
+<a href="#section-3.1" class="section-number selfRef">3.1. </a><a href="#name-x-wing" class="section-name selfRef">X-Wing</a>
+        </h3>
+<p id="section-3.1-1">Suite 0x0001 uses X-Wing as defined in <span>[<a href="#I-D.connolly-cfrg-xwing-kem" class="cite xref">I-D.connolly-cfrg-xwing-kem</a>]</span>. The construction is repeated here to make this document self-contained. ML-KEM-768 is specified in <span>[<a href="#FIPS203" class="cite xref">FIPS203</a>]</span> and X25519 in <span>[<a href="#RFC7748" class="cite xref">RFC7748</a>]</span>.<a href="#section-3.1-1" class="pilcrow">¶</a></p>
+<div class="lang-pseudocode sourcecode" id="section-3.1-2">
+<pre>
+KeyGen(seed[32]):
+  e           = SHAKE256(seed, 96)
+  d = e[0..31];  z = e[32..63]
+  (ek, dk)    = ML-KEM-768.KeyGen_internal(d, z)
+  sk_X        = e[64..95];  X = X25519(sk_X, 9)
+
+Encaps(ek, X):
+  check ek as required by FIPS 203, Section 7.2; abort on failure
+  y           = random(32);  Y = X25519(y, 9);  ss_X = X25519(y, X)
+  (ss_M, ct)  = ML-KEM-768.Encaps(ek)
+  ss          = Combine(ss_M, ss_X, Y, X)
+
+Decaps(seed, ct, Y):
+  ss_M        = ML-KEM-768.Decaps(dk, ct);  ss_X = X25519(sk_X, Y)
+  ss          = Combine(ss_M, ss_X, Y, X)
+
+Combine(ss_M, ss_X, Y, X):
+  SHA3(ss_M || ss_X || Y || X || 0x5c2e2f2f5e5c)
+</pre><a href="#section-3.1-2" class="pilcrow">¶</a>
+</div>
+<p id="section-3.1-3">The X25519 values X and Y are the same values that an ephemeral Diffie-Hellman exchange would send. Using X-Wing therefore adds no octets to the messages.<a href="#section-3.1-3" class="pilcrow">¶</a></p>
+</section>
+</section>
+</div>
+<div id="formats">
+<section id="section-4">
+      <h2 id="name-message-formats">
+<a href="#section-4" class="section-number selfRef">4. </a><a href="#name-message-formats" class="section-name selfRef">Message Formats</a>
+      </h2>
+<section id="section-4.1">
+        <h3 id="name-common-header">
+<a href="#section-4.1" class="section-number selfRef">4.1. </a><a href="#name-common-header" class="section-name selfRef">Common Header</a>
+        </h3>
+<div class="alignLeft art-text artwork" id="section-4.1-1">
+<pre>
+ 0                   1                   2                   3
+ 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Version = 2   |     Type      |            Suites             |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|                              KVN                              |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+</pre><a href="#section-4.1-1" class="pilcrow">¶</a>
+</div>
+<p id="section-4.1-2">Types are 0x01 (M1), 0x02 (M2), 0x03 (M3), 0x10 (key update) and 0x7F (alert). In M1 the Suites field is the set of suites that the GW accepts. In M2 and M3 exactly one bit is set.<a href="#section-4.1-2" class="pilcrow">¶</a></p>
+</section>
+<section id="section-4.2">
+        <h3 id="name-m1-gw-to-ecu-1256-octets">
+<a href="#section-4.2" class="section-number selfRef">4.2. </a><a href="#name-m1-gw-to-ecu-1256-octets" class="section-name selfRef">M1, GW to ECU, 1256 octets</a>
+        </h3>
+<div class="alignLeft art-text artwork" id="section-4.2-1">
+<pre>
++------------+----------+--------+-------------+------------+
+| Header (8) | N_G (16) | X (32) | ek (1184)   | MAC_1 (16) |
++------------+----------+--------+-------------+------------+
+0            8          24       56            1240      1256
+</pre><a href="#section-4.2-1" class="pilcrow">¶</a>
+</div>
+</section>
+<section id="section-4.3">
+        <h3 id="name-m2-ecu-to-gw-1160-octets">
+<a href="#section-4.3" class="section-number selfRef">4.3. </a><a href="#name-m2-ecu-to-gw-1160-octets" class="section-name selfRef">M2, ECU to GW, 1160 octets</a>
+        </h3>
+<div class="alignLeft art-text artwork" id="section-4.3-1">
+<pre>
++------------+----------+--------+-------------+------------+
+| Header (8) | N_E (16) | Y (32) | ct (1088)   | MAC_E (16) |
++------------+----------+--------+-------------+------------+
+0            8          24       56            1144      1160
+</pre><a href="#section-4.3-1" class="pilcrow">¶</a>
+</div>
+</section>
+<section id="section-4.4">
+        <h3 id="name-m3-gw-to-ecu-24-octets">
+<a href="#section-4.4" class="section-number selfRef">4.4. </a><a href="#name-m3-gw-to-ecu-24-octets" class="section-name selfRef">M3, GW to ECU, 24 octets</a>
+        </h3>
+<div class="alignLeft art-text artwork" id="section-4.4-1">
+<pre>
++------------+------------+
+| Header (8) | MAC_G (16) |
++------------+------------+
+0            8           24
+</pre><a href="#section-4.4-1" class="pilcrow">¶</a>
+</div>
+</section>
+<section id="section-4.5">
+        <h3 id="name-alert-8-octets">
+<a href="#section-4.5" class="section-number selfRef">4.5. </a><a href="#name-alert-8-octets" class="section-name selfRef">Alert, 8 octets</a>
+        </h3>
+<p id="section-4.5-1">An alert is a header whose Suites field carries an error code from <a href="#errors" class="auto internal xref">Section 6</a>. Alerts are not authenticated.<a href="#section-4.5-1" class="pilcrow">¶</a></p>
+</section>
+<section id="section-4.6">
+        <h3 id="name-transport-on-can-fd">
+<a href="#section-4.6" class="section-number selfRef">4.6. </a><a href="#name-transport-on-can-fd" class="section-name selfRef">Transport on CAN FD</a>
+        </h3>
+<p id="section-4.6-1">Messages are segmented with ISO 15765-2 <span>[<a href="#ISO15765-2" class="cite xref">ISO15765-2</a>]</span> in 64-octet frames. The first frame carries 62 and each consecutive frame 63 octets of payload. M1 takes 20 frames, M2 19 frames and M3 one frame, plus flow control. Version 1 needed the same number of data frames.<a href="#section-4.6-1" class="pilcrow">¶</a></p>
+</section>
+</section>
+</div>
+<div id="handshake">
+<section id="section-5">
+      <h2 id="name-handshake">
+<a href="#section-5" class="section-number selfRef">5. </a><a href="#name-handshake" class="section-name selfRef">Handshake</a>
+      </h2>
+<div class="alignLeft art-text artwork" id="section-5-1">
+<pre>
+GW                                                       ECU
+seed, N_G random; (ek, X) = KeyGen(seed)
+             M1 = Hdr || N_G || X || ek || MAC_1
+   ----------------------------------------------------&gt;
+                                    check MAC_1, select suite
+                          N_E random; (ct, Y, ss) = Encaps(ek, X)
+             M2 = Hdr || N_E || Y || ct || MAC_E
+   &lt;----------------------------------------------------
+ss = Decaps(seed, ct, Y); check MAC_E
+             M3 = Hdr || MAC_G
+   ----------------------------------------------------&gt;
+                                                  check MAC_G
+</pre><a href="#section-5-1" class="pilcrow">¶</a>
+</div>
+<div id="ks">
+<section id="section-5.1">
+        <h3 id="name-key-schedule">
+<a href="#section-5.1" class="section-number selfRef">5.1. </a><a href="#name-key-schedule" class="section-name selfRef">Key Schedule</a>
+        </h3>
+<p id="section-5.1-1">M1' and M2' are M1 and M2 without their final MAC field.<a href="#section-5.1-1" class="pilcrow">¶</a></p>
+<div class="lang-pseudocode sourcecode" id="section-5.1-2">
+<pre>
+MAC_1    = KMAC(K_ID, SHA3(ID_GW || ID_ECU || M1'), 16, "m1")
+tau      = SHA3("HPQC-KE/768 v2 transcript" ||
+                ID_GW || ID_ECU || M1 || M2')
+K_master = KMAC(K_ID, tau, 32, "auth") XOR KMAC(ss, tau, 32, "kem")
+K_conf   = KMAC(K_master, "", 32, "confirm")
+K_SecOC  = KMAC(K_master, "", 16, "SecOC-MAC")
+FV_epoch = KMAC(K_master, "",  8, "FV-epoch")
+MAC_E    = KMAC(K_conf, "ECU" || tau, 16, "kc")
+MAC_G    = KMAC(K_conf, "GW"  || tau, 16, "kc")
+</pre><a href="#section-5.1-2" class="pilcrow">¶</a>
+</div>
+<p id="section-5.1-3">Each secret is used as a KMAC key, never as part of a KMAC message. This is the reason for the two terms of K_master; see <a href="#sec-combiner" class="auto internal xref">Section 8.2</a>.<a href="#section-5.1-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<section id="section-5.2">
+        <h3 id="name-gw-processing">
+<a href="#section-5.2" class="section-number selfRef">5.2. </a><a href="#name-gw-processing" class="section-name selfRef">GW Processing</a>
+        </h3>
+<ol start="1" type="1" class="normal type-1" id="section-5.2-1">
+<li id="section-5.2-1.1">To start, the GW generates fresh N_G and seed, and sends M1. A seed <span class="bcp14">MUST NOT</span> be used for more than one handshake.<a href="#section-5.2-1.1" class="pilcrow">¶</a>
+</li>
+          <li id="section-5.2-1.2">On M2, the GW checks length, version, type and KVN; a mismatch is ignored. The suite <span class="bcp14">MUST</span> be a single bit that was offered in M1. The GW then decapsulates, computes the key schedule and compares MAC_E in constant time.<a href="#section-5.2-1.2" class="pilcrow">¶</a>
+</li>
+          <li id="section-5.2-1.3">If MAC_E is correct, the GW sends M3 and holds the new keys as described in <a href="#activation" class="auto internal xref">Section 6.2</a>. If it is wrong, the GW <span class="bcp14">MUST</span> abort.<a href="#section-5.2-1.3" class="pilcrow">¶</a>
+</li>
+          <li id="section-5.2-1.4">In both cases the GW <span class="bcp14">MUST</span> erase the seed, ss, K_master and K_conf.<a href="#section-5.2-1.4" class="pilcrow">¶</a>
+</li>
+        </ol>
+</section>
+<section id="section-5.3">
+        <h3 id="name-ecu-processing">
+<a href="#section-5.3" class="section-number selfRef">5.3. </a><a href="#name-ecu-processing" class="section-name selfRef">ECU Processing</a>
+        </h3>
+<ol start="1" type="1" class="normal type-1" id="section-5.3-1">
+<li id="section-5.3-1.1">On M1, the ECU checks length, version and type; a mismatch is ignored. If M1 is identical to the M1 it has already answered in the running handshake, it resends the stored M2 and generates nothing new.<a href="#section-5.3-1.1" class="pilcrow">¶</a>
+</li>
+          <li id="section-5.3-1.2">The ECU checks MAC_1 before any public-key operation. If MAC_1 is wrong it drops M1 and leaves a running handshake untouched.<a href="#section-5.3-1.2" class="pilcrow">¶</a>
+</li>
+          <li id="section-5.3-1.3">The ECU selects the strongest suite, in the order of its local policy, that is in both the offer and its own accepted set. If there is none, it aborts.<a href="#section-5.3-1.3" class="pilcrow">¶</a>
+</li>
+          <li id="section-5.3-1.4">The ECU encapsulates, computes the key schedule, erases y, ss, K_master and K_conf, and sends M2. It keeps the derived keys as pending.<a href="#section-5.3-1.4" class="pilcrow">¶</a>
+</li>
+          <li id="section-5.3-1.5">On M3, the ECU compares MAC_G in constant time. Only after success may it use the keys.<a href="#section-5.3-1.5" class="pilcrow">¶</a>
+</li>
+        </ol>
+</section>
+</section>
+</div>
+<div id="errors">
+<section id="section-6">
+      <h2 id="name-error-handling">
+<a href="#section-6" class="section-number selfRef">6. </a><a href="#name-error-handling" class="section-name selfRef">Error Handling</a>
+      </h2>
+<p id="section-6-1">A failed handshake <span class="bcp14">MUST NOT</span> disable message authentication, <span class="bcp14">MUST NOT</span> cause a fallback to a suite or version that was not offered, and <span class="bcp14">MUST NOT</span> delay safety-relevant traffic. The nodes continue with the session key that is currently active.<a href="#section-6-1" class="pilcrow">¶</a></p>
+<span id="name-errors"></span><table class="center" id="table-2">
+        <caption>
+<a href="#table-2" class="selfRef">Table 2</a>:
+<a href="#name-errors" class="selfRef">Errors</a>
+        </caption>
+<thead>
+          <tr>
+            <th class="text-left" rowspan="1" colspan="1">Code</th>
+            <th class="text-left" rowspan="1" colspan="1">Event</th>
+            <th class="text-left" rowspan="1" colspan="1">Reaction</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">none</td>
+            <td class="text-left" rowspan="1" colspan="1">wrong length, version, type, or unexpected message</td>
+            <td class="text-left" rowspan="1" colspan="1">ignore; state unchanged</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">0x0001</td>
+            <td class="text-left" rowspan="1" colspan="1">KVN unknown</td>
+            <td class="text-left" rowspan="1" colspan="1">ignore; alert <span class="bcp14">MAY</span> be sent</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">0x0002</td>
+            <td class="text-left" rowspan="1" colspan="1">no acceptable suite</td>
+            <td class="text-left" rowspan="1" colspan="1">abort; alert <span class="bcp14">MAY</span> be sent; log</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">none</td>
+            <td class="text-left" rowspan="1" colspan="1">MAC_1 wrong</td>
+            <td class="text-left" rowspan="1" colspan="1">ignore; count</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">none</td>
+            <td class="text-left" rowspan="1" colspan="1">MAC_E or MAC_G wrong</td>
+            <td class="text-left" rowspan="1" colspan="1">abort; erase; count; no alert</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">none</td>
+            <td class="text-left" rowspan="1" colspan="1">ek fails the FIPS 203 check, random source fails</td>
+            <td class="text-left" rowspan="1" colspan="1">abort; erase; log</td>
+          </tr>
+          <tr>
+            <td class="text-left" rowspan="1" colspan="1">none</td>
+            <td class="text-left" rowspan="1" colspan="1">ISO-TP sequence error or timeout</td>
+            <td class="text-left" rowspan="1" colspan="1">discard the partial message</td>
+          </tr>
+        </tbody>
+      </table>
+<p id="section-6-3">A received alert is a diagnostic hint. It <span class="bcp14">MUST NOT</span> change state, policy or keys. ML-KEM decapsulation does not report an invalid ct; it yields an unrelated secret, which appears as a wrong MAC_E.<a href="#section-6-3" class="pilcrow">¶</a></p>
+<section id="section-6.1">
+        <h3 id="name-timers-and-retransmission">
+<a href="#section-6.1" class="section-number selfRef">6.1. </a><a href="#name-timers-and-retransmission" class="section-name selfRef">Timers and Retransmission</a>
+        </h3>
+<p id="section-6.1-1">The values are defaults that an integrator <span class="bcp14">SHOULD</span> adapt to measured execution times.<a href="#section-6.1-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-6.1-2.1">GW waiting for M2: 300 ms. It then resends the identical M1, at most twice, and aborts.<a href="#section-6.1-2.1" class="pilcrow">¶</a>
+</li>
+          <li class="normal" id="section-6.1-2.2">ECU waiting for M3: 300 ms. It then resends the identical M2, at most twice, and aborts.<a href="#section-6.1-2.2" class="pilcrow">¶</a>
+</li>
+          <li class="normal" id="section-6.1-2.3">After a completed handshake the GW keeps M3, which is not secret, and resends it if it receives the identical M2 again. It discards M3 once it has received a message protected with the new key.<a href="#section-6.1-2.3" class="pilcrow">¶</a>
+</li>
+          <li class="normal" id="section-6.1-2.4">After an abort the GW waits 1 s before a new handshake and doubles the time after each further failure, up to 60 s.<a href="#section-6.1-2.4" class="pilcrow">¶</a>
+</li>
+          <li class="normal" id="section-6.1-2.5">Three consecutive MAC failures <span class="bcp14">SHOULD</span> raise a diagnostic trouble code.<a href="#section-6.1-2.5" class="pilcrow">¶</a>
+</li>
+          <li class="normal" id="section-6.1-2.6">An ECU <span class="bcp14">SHOULD</span> perform at most one encapsulation per second per peer.<a href="#section-6.1-2.6" class="pilcrow">¶</a>
+</li>
+        </ul>
+<p id="section-6.1-3">Handshake frames <span class="bcp14">SHOULD</span> use a CAN identifier of low priority.<a href="#section-6.1-3" class="pilcrow">¶</a></p>
+</section>
+<div id="activation">
+<section id="section-6.2">
+        <h3 id="name-key-activation">
+<a href="#section-6.2" class="section-number selfRef">6.2. </a><a href="#name-key-activation" class="section-name selfRef">Key Activation</a>
+        </h3>
+<p id="section-6.2-1">M3 can be lost after the GW has accepted the keys. To keep both nodes working:<a href="#section-6.2-1" class="pilcrow">¶</a></p>
+<ul class="normal">
+<li class="normal" id="section-6.2-2.1">The ECU sends with the new key as soon as MAC_G is verified.<a href="#section-6.2-2.1" class="pilcrow">¶</a>
+</li>
+          <li class="normal" id="section-6.2-2.2">The GW accepts both keys after sending M3, and sends with the new key once it has received a message that verifies under it.<a href="#section-6.2-2.2" class="pilcrow">¶</a>
+</li>
+          <li class="normal" id="section-6.2-2.3">Each node erases the old key 1 s after it has started to send with the new key. If the GW does not see the new key in use within 2 s, it discards the new key and starts again.<a href="#section-6.2-2.3" class="pilcrow">¶</a>
+</li>
+        </ul>
+</section>
+</div>
+</section>
+</div>
+<div id="lifecycle">
+<section id="section-7">
+      <h2 id="name-identity-key-life-cycle">
+<a href="#section-7" class="section-number selfRef">7. </a><a href="#name-identity-key-life-cycle" class="section-name selfRef">Identity Key Life Cycle</a>
+      </h2>
+<section id="section-7.1">
+        <h3 id="name-requirements">
+<a href="#section-7.1" class="section-number selfRef">7.1. </a><a href="#name-requirements" class="section-name selfRef">Requirements</a>
+        </h3>
+<ul class="normal">
+<li class="normal" id="section-7.1-1.1">K_ID <span class="bcp14">MUST</span> be random and unique per GW/ECU pair and per vehicle. It <span class="bcp14">MUST NOT</span> be derived from a vehicle identification number or shared by a fleet.<a href="#section-7.1-1.1" class="pilcrow">¶</a>
+</li>
+          <li class="normal" id="section-7.1-1.2">K_ID and K_DEV <span class="bcp14">MUST</span> be non-exportable from the HSM. KVN <span class="bcp14">MUST</span> be stored in non-volatile HSM memory.<a href="#section-7.1-1.2" class="pilcrow">¶</a>
+</li>
+          <li class="normal" id="section-7.1-1.3">K_DEV is written by the device manufacturer in a secure environment and registered at the backend with the device identifier.<a href="#section-7.1-1.3" class="pilcrow">¶</a>
+</li>
+        </ul>
+</section>
+<div id="ku">
+<section id="section-7.2">
+        <h3 id="name-key-update-message">
+<a href="#section-7.2" class="section-number selfRef">7.2. </a><a href="#name-key-update-message" class="section-name selfRef">Key Update Message</a>
+        </h3>
+<p id="section-7.2-1">The backend sends K_ID to a device in a message of 102 octets. Dev is the identifier of the receiving device, Peer that of the other node.<a href="#section-7.2-1" class="pilcrow">¶</a></p>
+<div class="alignLeft art-text artwork" id="section-7.2-2">
+<pre>
++---------+----------+---------+----------+---------+------------+
+| 02 (1)  | 10 (1)   | Dev (8) | Peer (8) | KVN (4) | Nonce (16) |
++---------+----------+---------+----------+---------+------------+
+| C (32)                       | T (32)                          |
++------------------------------+---------------------------------+
+
+H   = first 38 octets
+K_w = KMAC(K_DEV, H, 32, "kid-kek")
+C   = K_ID XOR KMAC(K_w, "", 32, "kid-enc")
+T   = KMAC(K_w, C, 32, "kid-tag")
+</pre><a href="#section-7.2-2" class="pilcrow">¶</a>
+</div>
+<p id="section-7.2-3">The backend <span class="bcp14">MUST</span> generate Nonce at random for each message. The device <span class="bcp14">MUST</span> check Dev, Peer and T, and <span class="bcp14">MUST</span> reject a KVN that is not larger than the largest KVN it has accepted for this peer. It performs the checks and the decryption inside the HSM.<a href="#section-7.2-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<section id="section-7.3">
+        <h3 id="name-replacing-an-ecu-in-the-wor">
+<a href="#section-7.3" class="section-number selfRef">7.3. </a><a href="#name-replacing-an-ecu-in-the-wor" class="section-name selfRef">Replacing an ECU in the Workshop</a>
+        </h3>
+<ol start="1" type="1" class="normal type-1" id="section-7.3-1">
+<li id="section-7.3-1.1">The workshop tool reads the identifiers of the GW and the new ECU and requests keys from the backend. Authentication and authorization of the workshop are outside the scope of this document.<a href="#section-7.3-1.1" class="pilcrow">¶</a>
+</li>
+          <li id="section-7.3-1.2">The backend checks that the new device is registered and not reported as stolen or scrapped. It generates a new K_ID, sets KVN to one more than the largest value issued for the GW or the ECU, and returns one key update message for each of the two devices. The tool cannot read or alter the key.<a href="#section-7.3-1.2" class="pilcrow">¶</a>
+</li>
+          <li id="section-7.3-1.3">Both devices store the key as pending. Existing keys remain active.<a href="#section-7.3-1.3" class="pilcrow">¶</a>
+</li>
+          <li id="section-7.3-1.4">The GW runs a handshake with the new KVN. After success both nodes mark the key active and erase the older K_ID of this slot. After failure the pending key remains and the handshake can be repeated.<a href="#section-7.3-1.4" class="pilcrow">¶</a>
+</li>
+          <li id="section-7.3-1.5">The tool reports the result to the backend, which marks the removed ECU as retired.<a href="#section-7.3-1.5" class="pilcrow">¶</a>
+</li>
+        </ol>
+<p id="section-7.3-2">The removed ECU still holds its old K_ID. It is of no use in this vehicle, because the GW has erased that version. If the GW itself is replaced, the procedure is repeated for each ECU. Key update messages can be fetched in advance for a workshop without a network connection.<a href="#section-7.3-2" class="pilcrow">¶</a></p>
+</section>
+</section>
+</div>
+<div id="security">
+<section id="section-8">
+      <h2 id="name-security-considerations">
+<a href="#section-8" class="section-number selfRef">8. </a><a href="#name-security-considerations" class="section-name selfRef">Security Considerations</a>
+      </h2>
+<section id="section-8.1">
+        <h3 id="name-model-and-goals">
+<a href="#section-8.1" class="section-number selfRef">8.1. </a><a href="#name-model-and-goals" class="section-name selfRef">Model and Goals</a>
+        </h3>
+<p id="section-8.1-1">The attacker controls the bus: it reads, drops, changes, replays and injects frames. The goals are secrecy of the session keys, mutual authentication with agreement on identities, KVN, offer, suite and transcript, forward secrecy against later disclosure of K_ID, and resistance to downgrade.<a href="#section-8.1-1" class="pilcrow">¶</a></p>
+</section>
+<div id="sec-combiner">
+<section id="section-8.2">
+        <h3 id="name-hybrid-key-and-standard-mod">
+<a href="#section-8.2" class="section-number selfRef">8.2. </a><a href="#name-hybrid-key-and-standard-mod" class="section-name selfRef">Hybrid Key and Standard-Model Argument</a>
+        </h3>
+<p id="section-8.2-1">X-Wing is analysed in <span>[<a href="#XWING" class="cite xref">XWING</a>]</span>. This document relies on that analysis for the indistinguishability of ss if either X25519 or ML-KEM-768 is secure, under the assumptions stated there.<a href="#section-8.2-1" class="pilcrow">¶</a></p>
+<p id="section-8.2-2">Both terms of K_master use KMAC keyed in its key input. If KMAC256 is a pseudorandom function, K_master is pseudorandom as long as either ss or K_ID is unknown to the attacker. Neither a random oracle nor a dual-PRF assumption is needed for this step. With the earlier form KMAC(K_ID, ss || tau), disclosure of K_ID would leave the secret in the message input and require a dual-PRF assumption on KMAC.<a href="#section-8.2-2" class="pilcrow">¶</a></p>
+<p id="section-8.2-3">This step has been checked with EasyCrypt for a single session in which the attacker chooses K_ID and tau. The bound is the sum of the IND-CPA advantage against the KEM and two PRF advantages. The proof takes the security of X-Wing and the PRF property of KMAC as premises. It covers neither multiple sessions nor authentication.<a href="#section-8.2-3" class="pilcrow">¶</a></p>
+</section>
+</div>
+<section id="section-8.3">
+        <h3 id="name-symbolic-analysis">
+<a href="#section-8.3" class="section-number selfRef">8.3. </a><a href="#name-symbolic-analysis" class="section-name selfRef">Symbolic Analysis</a>
+        </h3>
+<p id="section-8.3-1">A Tamarin model with unbounded sessions and compromised other pairs confirms, for ideal primitives: secrecy; forward secrecy even if K_ID leaks later and one of the two KEM components is broken; injective agreement in both directions; and that two nodes which both support the strong suite never complete with the weak one, although the weak KEM is modelled as broken. Separate models cover the key update message and the version counter. XOR is abstracted to a free function symbol.<a href="#section-8.3-1" class="pilcrow">¶</a></p>
+</section>
+<section id="section-8.4">
+        <h3 id="name-limits">
+<a href="#section-8.4" class="section-number selfRef">8.4. </a><a href="#name-limits" class="section-name selfRef">Limits</a>
+        </h3>
+<ul class="normal">
+<li class="normal" id="section-8.4-1.1">K_ID is symmetric. Whoever obtains it can impersonate either node from then on. Forward secrecy protects earlier sessions only.<a href="#section-8.4-1.1" class="pilcrow">¶</a>
+</li>
+          <li class="normal" id="section-8.4-1.2">If a suite with a broken KEM is accepted by policy, its sessions have no forward secrecy. Nodes <span class="bcp14">SHOULD</span> offer only suites they need.<a href="#section-8.4-1.2" class="pilcrow">¶</a>
+</li>
+          <li class="normal" id="section-8.4-1.3">A node <span class="bcp14">MUST NOT</span> use one K_ID for version 1 and version 2 of this protocol, and <span class="bcp14">MUST NOT</span> start version 1 after a failure of version 2.<a href="#section-8.4-1.3" class="pilcrow">¶</a>
+</li>
+          <li class="normal" id="section-8.4-1.4">An attacker on the bus can always prevent communication. A recorded M1 passes the check of MAC_1 and costs the ECU one encapsulation; the rate limit bounds this cost.<a href="#section-8.4-1.4" class="pilcrow">¶</a>
+</li>
+          <li class="normal" id="section-8.4-1.5">MAC fields are 128 bits long.<a href="#section-8.4-1.5" class="pilcrow">¶</a>
+</li>
+          <li class="normal" id="section-8.4-1.6">Most HSMs deployed in vehicles accelerate AES but not SHA-3. Where KMAC cannot run inside the HSM boundary, K_ID would leave it, and this specification is not met.<a href="#section-8.4-1.6" class="pilcrow">¶</a>
+</li>
+        </ul>
+</section>
+<section id="section-8.5">
+        <h3 id="name-implementation">
+<a href="#section-8.5" class="section-number selfRef">8.5. </a><a href="#name-implementation" class="section-name selfRef">Implementation</a>
+        </h3>
+<p id="section-8.5-1">Implementations <span class="bcp14">MUST</span> run in time independent of secrets, <span class="bcp14">MUST</span> erase ephemeral values, and <span class="bcp14">MUST</span> use a random source suitable for key generation. Protection against power analysis and fault injection is necessary where physical access is a threat, which is usual in vehicles, and is not addressed here.<a href="#section-8.5-1" class="pilcrow">¶</a></p>
+</section>
+</section>
+</div>
+<section id="section-9">
+      <h2 id="name-iana-considerations">
+<a href="#section-9" class="section-number selfRef">9. </a><a href="#name-iana-considerations" class="section-name selfRef">IANA Considerations</a>
+      </h2>
+<p id="section-9-1">This document has no IANA actions. Suite values are assigned only by this document and its successors.<a href="#section-9-1" class="pilcrow">¶</a></p>
+</section>
+<section id="section-10">
+      <h2 id="name-implementation-status">
+<a href="#section-10" class="section-number selfRef">10. </a><a href="#name-implementation-status" class="section-name selfRef">Implementation Status</a>
+      </h2>
+<p id="section-10-1">This section is to be removed before publishing as an RFC.<a href="#section-10-1" class="pilcrow">¶</a></p>
+<p id="section-10-2">This section follows <span>[<a href="#RFC7942" class="cite xref">RFC7942</a>]</span>. A reference implementation in C and the formal models are developed by the author at https://github.com/gecsemax/hpqc-ke-768. The C code reproduces the X-Wing test vectors and the values in <a href="#vectors" class="auto internal xref">Appendix A</a>, which were generated by a separate Python model. It has been run on x86-64 and on an emulated Cortex-M4. It has not been measured on automotive hardware and has not been reviewed.<a href="#section-10-2" class="pilcrow">¶</a></p>
+</section>
+<section id="section-11">
+      <h2 id="name-references">
+<a href="#section-11" class="section-number selfRef">11. </a><a href="#name-references" class="section-name selfRef">References</a>
+      </h2>
+<section id="section-11.1">
+        <h3 id="name-normative-references">
+<a href="#section-11.1" class="section-number selfRef">11.1. </a><a href="#name-normative-references" class="section-name selfRef">Normative References</a>
+        </h3>
+<dl class="references">
+<dt id="FIPS202">[FIPS202]</dt>
+        <dd>
+<span class="refAuthor">National Institute of Standards and Technology</span>, <span class="refTitle">"SHA-3 Standard: Permutation-Based Hash and Extendable-Output Functions"</span>, <span class="seriesInfo">FIPS 202</span>, <time datetime="2015-08" class="refDate">August 2015</time>, <span>&lt;<a href="https://doi.org/10.6028/NIST.FIPS.202">https://doi.org/10.6028/NIST.FIPS.202</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="FIPS203">[FIPS203]</dt>
+        <dd>
+<span class="refAuthor">National Institute of Standards and Technology</span>, <span class="refTitle">"Module-Lattice-Based Key-Encapsulation Mechanism Standard"</span>, <span class="seriesInfo">FIPS 203</span>, <time datetime="2024-08" class="refDate">August 2024</time>, <span>&lt;<a href="https://doi.org/10.6028/NIST.FIPS.203">https://doi.org/10.6028/NIST.FIPS.203</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="ISO15765-2">[ISO15765-2]</dt>
+        <dd>
+<span class="refAuthor">International Organization for Standardization</span>, <span class="refTitle">"Road vehicles - Diagnostic communication over Controller Area Network (DoCAN) - Part 2: Transport protocol and network layer services"</span>, <span class="seriesInfo">ISO 15765-2</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC2119">[RFC2119]</dt>
+        <dd>
+<span class="refAuthor">Bradner, S.</span>, <span class="refTitle">"Key words for use in RFCs to Indicate Requirement Levels"</span>, <span class="seriesInfo">BCP 14</span>, <span class="seriesInfo">RFC 2119</span>, <span class="seriesInfo">DOI 10.17487/RFC2119</span>, <time datetime="1997-03" class="refDate">March 1997</time>, <span>&lt;<a href="https://www.rfc-editor.org/info/rfc2119">https://www.rfc-editor.org/info/rfc2119</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC7748">[RFC7748]</dt>
+        <dd>
+<span class="refAuthor">Langley, A.</span>, <span class="refAuthor">Hamburg, M.</span>, and <span class="refAuthor">S. Turner</span>, <span class="refTitle">"Elliptic Curves for Security"</span>, <span class="seriesInfo">RFC 7748</span>, <span class="seriesInfo">DOI 10.17487/RFC7748</span>, <time datetime="2016-01" class="refDate">January 2016</time>, <span>&lt;<a href="https://www.rfc-editor.org/info/rfc7748">https://www.rfc-editor.org/info/rfc7748</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC8174">[RFC8174]</dt>
+        <dd>
+<span class="refAuthor">Leiba, B.</span>, <span class="refTitle">"Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words"</span>, <span class="seriesInfo">BCP 14</span>, <span class="seriesInfo">RFC 8174</span>, <span class="seriesInfo">DOI 10.17487/RFC8174</span>, <time datetime="2017-05" class="refDate">May 2017</time>, <span>&lt;<a href="https://www.rfc-editor.org/info/rfc8174">https://www.rfc-editor.org/info/rfc8174</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="SP800-185">[SP800-185]</dt>
+      <dd>
+<span class="refAuthor">Kelsey, J.</span>, <span class="refAuthor">Chang, S.</span>, and <span class="refAuthor">R. Perlner</span>, <span class="refTitle">"SHA-3 Derived Functions: cSHAKE, KMAC, TupleHash and ParallelHash"</span>, <span class="seriesInfo">NIST SP 800-185</span>, <time datetime="2016-12" class="refDate">December 2016</time>, <span>&lt;<a href="https://doi.org/10.6028/NIST.SP.800-185">https://doi.org/10.6028/NIST.SP.800-185</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+</dl>
+</section>
+<section id="section-11.2">
+        <h3 id="name-informative-references">
+<a href="#section-11.2" class="section-number selfRef">11.2. </a><a href="#name-informative-references" class="section-name selfRef">Informative References</a>
+        </h3>
+<dl class="references">
+<dt id="I-D.connolly-cfrg-xwing-kem">[I-D.connolly-cfrg-xwing-kem]</dt>
+        <dd>
+<span class="refAuthor">Connolly, D.</span>, <span class="refAuthor">Schwabe, P.</span>, and <span class="refAuthor">B. Westerbaan</span>, <span class="refTitle">"X-Wing: general-purpose hybrid post-quantum KEM"</span>, <span class="refContent">Work in Progress</span>, <span class="seriesInfo">Internet-Draft, draft-connolly-cfrg-xwing-kem-11</span>, <time datetime="2026-09-23" class="refDate">23 September 2026</time>, <span>&lt;<a href="https://datatracker.ietf.org/doc/html/draft-connolly-cfrg-xwing-kem-11">https://datatracker.ietf.org/doc/html/draft-connolly-cfrg-xwing-kem-11</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="RFC7942">[RFC7942]</dt>
+        <dd>
+<span class="refAuthor">Sheffer, Y.</span> and <span class="refAuthor">A. Farrel</span>, <span class="refTitle">"Improving Awareness of Running Code: The Implementation Status Section"</span>, <span class="seriesInfo">BCP 205</span>, <span class="seriesInfo">RFC 7942</span>, <span class="seriesInfo">DOI 10.17487/RFC7942</span>, <time datetime="2016-07" class="refDate">July 2016</time>, <span>&lt;<a href="https://www.rfc-editor.org/info/rfc7942">https://www.rfc-editor.org/info/rfc7942</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+<dt id="SECOC">[SECOC]</dt>
+        <dd>
+<span class="refAuthor">AUTOSAR</span>, <span class="refTitle">"Specification of Secure Onboard Communication Protocol"</span>. </dd>
+<dd class="break"></dd>
+<dt id="XWING">[XWING]</dt>
+      <dd>
+<span class="refAuthor">Barbosa, M.</span>, <span class="refAuthor">Connolly, D.</span>, <span class="refAuthor">Duarte, J.</span>, <span class="refAuthor">Kaiser, A.</span>, <span class="refAuthor">Schwabe, P.</span>, <span class="refAuthor">Varner, K.</span>, and <span class="refAuthor">B. Westerbaan</span>, <span class="refTitle">"X-Wing: The Hybrid KEM You've Been Looking For"</span>, <span class="refContent">IACR Communications in Cryptology, Vol. 1, No. 1</span>, <time datetime="2024" class="refDate">2024</time>, <span>&lt;<a href="https://eprint.iacr.org/2024/039">https://eprint.iacr.org/2024/039</a>&gt;</span>. </dd>
+<dd class="break"></dd>
+</dl>
+</section>
+</section>
+<div id="vectors">
+<section id="appendix-A">
+      <h2 id="name-test-vectors">
+<a href="#appendix-A" class="section-number selfRef">Appendix A. </a><a href="#name-test-vectors" class="section-name selfRef">Test Vectors</a>
+      </h2>
+<p id="appendix-A-1">Values are hexadecimal; long values are wrapped. The GW random octets are N_G followed by seed. The ECU random octets are N_E, the 32-octet ML-KEM message, and y.<a href="#appendix-A-1" class="pilcrow">¶</a></p>
+<div class="lang-test-vectors sourcecode" id="appendix-A-2">
+<pre>
+# Handshake, KVN = 7, suite 0x0001
+K_ID:
+  6770304e90402f2359ad45a451b235e8365ca6191bb413550ce313d1109a9eb8
+ID_GW:
+  47572d5a4f4e4531
+ID_ECU:
+  4543552d30303030
+GW random:
+  d6995861b6ad6ff051bdcf6b26e4de793377f36cf1d49b2621c50d033bfa9424
+  ecd98ee53209860fd17863f8ac860024
+ECU random:
+  28e8d23ad1a278f94befb4fecda2e46c22255eeb56b584d16156c033a10511e6
+  aae221296c8404a1e6847ef742f58dbe4e219a4cc4aea7ad3a1938a17ab7499f
+  2fc6b8d11795bc9d768542954f08f581
+SHA3(M1):
+  6e3d29b37f086ec74f7ee85eb2e5eb613d4edb29d516cb97fde02bfad3aadf76
+SHA3(M2):
+  cfcf01e3d930587bbf7fa8797cf399dbd4af966965ef83f6995403748f177460
+M3:
+  0203000100000007105c579a77f130f081f396ec25121da6
+K_SecOC:
+  139c9180abfbcf4ae4ef5ebc53386c21
+FV_epoch:
+  0718b6b7814807aa
+# Key update, KVN = 9, Dev = ECU-0001, Peer = GW-ZONE1
+K_DEV:
+  1fc7928dd56e21baa5fcf91496d161dc7f063e4de3099aee9303dcca9f5a4d34
+Nonce:
+  1b495e9cb6691ff471198653c5de279b
+K_ID:
+  38b8d8f09dcc9e5efc6b96a87922086d8e29b1c6f10dc91ab9d5d20d4277ff6c
+Message:
+  02104543552d3030303147572d5a4f4e4531000000091b495e9cb6691ff47119
+  8653c5de279b8c8483727c4ce3536963a25e8a8b4630b945328aac53ed4517d4
+  74184c623ea409fb4b7b05d3db63cd6b12fef2f37bad76fe7d2c1467975f822a
+  e79286006ecc
+</pre><a href="#appendix-A-2" class="pilcrow">¶</a>
+</div>
+</section>
+</div>
+<div id="changes">
+<section id="appendix-B">
+      <h2 id="name-changes-from-version-1">
+<a href="#appendix-B" class="section-number selfRef">Appendix B. </a><a href="#name-changes-from-version-1" class="section-name selfRef">Changes from Version 1</a>
+      </h2>
+<ul class="normal">
+<li class="normal" id="appendix-B-1.1">X-Wing replaces the concatenation of the two shared secrets.<a href="#appendix-B-1.1" class="pilcrow">¶</a>
+</li>
+        <li class="normal" id="appendix-B-1.2">K_master is the XOR of two separately keyed KMAC values.<a href="#appendix-B-1.2" class="pilcrow">¶</a>
+</li>
+        <li class="normal" id="appendix-B-1.3">The fixed 8-octet suite name is replaced by a header with version, offer and KVN; both are authenticated.<a href="#appendix-B-1.3" class="pilcrow">¶</a>
+</li>
+        <li class="normal" id="appendix-B-1.4">MAC_1 protects the ECU from forged M1 messages.<a href="#appendix-B-1.4" class="pilcrow">¶</a>
+</li>
+        <li class="normal" id="appendix-B-1.5">Device identifiers are part of the transcript.<a href="#appendix-B-1.5" class="pilcrow">¶</a>
+</li>
+        <li class="normal" id="appendix-B-1.6">Error handling, key activation and the K_ID life cycle are specified.<a href="#appendix-B-1.6" class="pilcrow">¶</a>
+</li>
+      </ul>
+</section>
+</div>
+<div id="authors-addresses">
+<section id="appendix-C">
+      <h2 id="name-authors-address">
+<a href="#name-authors-address" class="section-name selfRef">Author's Address</a>
+      </h2>
+<address class="vcard">
+        <div dir="auto" class="left"><span class="fn nameRole">Max Gecse</span></div>
+<div dir="auto" class="left"><span class="org">BlackAnalytica Research</span></div>
+<div dir="auto" class="left"><span class="country-name">Hungary</span></div>
+<div class="email">
+<span>Email:</span>
+<a href="mailto:ietf@blackanalytica.com" class="email">ietf@blackanalytica.com</a>
+</div>
+</address>
+</section>
+</div>
+<script>const toc = document.getElementById("toc");
+toc.querySelector("h2").addEventListener("click", e => {
+  toc.classList.toggle("active");
+});
+toc.querySelector("nav").addEventListener("click", e => {
+  toc.classList.remove("active");
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+/*
+  HPQC-KE/768 v2 -- symbolic model of the handshake (Tamarin)
+
+  New with respect to the v1 model:
+    - X-Wing combiner + split-key derivation
+          km = comb( kmac(kid,tau,'auth'), kmac(ss,tau,'kem') )
+      (comb is a free symbol standing for XOR; the algebra of XOR is handled by the
+       EasyCrypt proof hpqc_v2_combiner.ec, not here)
+    - TWO suites and real negotiation. The 'weak' suite has a completely broken KEM:
+      its shared secrets are handed to the attacker.
+    - MAC_1: M1 is authenticated under K_ID (cheap filter before the KEM operation)
+    - Key versions (kvn): several identity keys per pair; any OTHER version may leak
+      (e.g. an ECU bought from a scrapyard).
+    - Any number of gateways and ECUs; keys of other pairs may be compromised.
+    - Symbolic hybrid robustness: X25519 or ML-KEM may be broken per session.
+
+  Run: tamarin-prover --prove --auto-sources hpqc_v2_handshake.spthy
+*/
+theory HPQC_KE_768_v2
+begin
+
+builtins: diffie-hellman, asymmetric-encryption, hashing
+functions: kmac/3, comb/2
+
+/* ---------------- key table: one fresh key per (GW, ECU, kvn) ---------------- */
+rule Provision:
+    [ Fr(~kid), Fr(~kvn) ]
+  --[ Provision($GW, $ECU, ~kvn) ]->
+    [ !KID($GW, $ECU, ~kvn, ~kid), Out(~kvn) ]
+
+rule Reveal_KID:
+    [ !KID($GW, $ECU, kvn, kid) ]
+  --[ RevealKID($GW, $ECU, kvn) ]->
+    [ Out(kid) ]
+
+/* ECU capability: 'strong' = supports both suites, 'weak' = old part, weak suite only */
+rule Cap_Strong: [ ] --[ Cap($ECU,'strong') ]-> [ !Capability($ECU,'strong') ]
+rule Cap_Weak:   [ ] --[ Cap($ECU,'weak')   ]-> [ !Capability($ECU,'weak') ]
+restriction OneCap: "All e a b #i #j. Cap(e,a)@i & Cap(e,b)@j ==> a = b"
+
+/* ---------------- GW: M1.  offer = 'strong' (policy: strong only) or 'both' ---- */
+rule GW_1:
+  let X = 'g'^~x   ek = pk(~dk)
+      m1 = <'v2','M1',$offer,kvn,~nG,X,ek>
+  in
+    [ !KID($GW,$ECU,kvn,kid), Fr(~x), Fr(~dk), Fr(~nG) ]
+  --[ Offer($offer) ]->
+    [ Out(<m1, kmac(kid,<$GW,$ECU,m1>,'mac1')>), GW1($GW,$ECU,kvn,kid,~x,~dk,m1,$offer) ]
+restriction Offers: "All o #i. Offer(o)@i ==> o = 'strong' | o = 'both'"
+
+/* ---------------- ECU: strong suite (X-Wing) ---------------- */
+rule ECU_1_strong:
+  let m1  = <'v2','M1',offer,kvn,nG,X,ek>
+      Y   = 'g'^~y
+      ct  = aenc(~sspq, ek)
+      m2  = <'v2','M2','strong',kvn,~nE,Y,ct>
+      tau = h(<$GW,$ECU,m1,m2>)
+      ss  = h(<~sspq, X^~y, Y, X, 'xwing'>)
+      km  = comb(kmac(kid,tau,'auth'), kmac(ss,tau,'kem'))
+      kc  = kmac(km,'conf','child')
+  in
+    [ !KID($GW,$ECU,kvn,kid), !Capability($ECU,'strong'), In(<m1, kmac(kid,<$GW,$ECU,m1>,'mac1')>)
+    , Fr(~y), Fr(~sspq), Fr(~nE) ]
+  --[ ECU_Running($ECU,$GW,kvn,offer,'strong',km,tau), Offer(offer) ]->
+    [ Out(<m2, kmac(kc,<'ECU',tau>,'kc')>)
+    , ECU1($ECU,$GW,kvn,offer,'strong',km,tau)
+    , !Eph(tau, ~y, ~sspq) ]
+
+/* per-session break of ONE component */
+rule Break_X25519: [ !Eph(tau,y,sspq) ] --[ BreakDH(tau)  ]-> [ Out(y) ]
+rule Break_MLKEM:  [ !Eph(tau,y,sspq) ] --[ BreakKEM(tau) ]-> [ Out(sspq) ]
+
+/* ---------------- ECU: weak suite, only if the ECU cannot do better ------------ */
+rule ECU_1_weak:
+  let m1  = <'v2','M1','both',kvn,nG,X,ek>
+      m2  = <'v2','M2','weak',kvn,~nE,'none',~ssw>
+      tau = h(<$GW,$ECU,m1,m2>)
+      km  = comb(kmac(kid,tau,'auth'), kmac(~ssw,tau,'kem'))
+      kc  = kmac(km,'conf','child')
+  in
+    [ !KID($GW,$ECU,kvn,kid), !Capability($ECU,'weak'), In(<m1, kmac(kid,<$GW,$ECU,m1>,'mac1')>), Fr(~ssw), Fr(~nE) ]
+  --[ ECU_Running($ECU,$GW,kvn,'both','weak',km,tau) ]->
+    [ Out(<m2, kmac(kc,<'ECU',tau>,'kc')>)        // ~ssw is public: KEM is broken
+    , ECU1($ECU,$GW,kvn,'both','weak',km,tau) ]
+
+/* ---------------- GW: M2 -> M3 ---------------- */
+rule GW_2_strong:
+  let m2  = <'v2','M2','strong',kvn,nE,Y,ct>
+      tau = h(<$GW,$ECU,m1,m2>)
+      ss  = h(<adec(ct,~dk), Y^~x, Y, 'g'^~x, 'xwing'>)
+      km  = comb(kmac(kid,tau,'auth'), kmac(ss,tau,'kem'))
+      kc  = kmac(km,'conf','child')
+  in
+    [ GW1($GW,$ECU,kvn,kid,~x,~dk,m1,offer), In(<m2, macE>) ]
+  --[ Eq(macE, kmac(kc,<'ECU',tau>,'kc'))
+    , GW_Commit($GW,$ECU,kvn,offer,'strong',km,tau) ]->
+    [ Out(<'v2','M3',kvn,kmac(kc,<'GW',tau>,'kc')>) ]
+
+rule GW_2_weak:                                   // only if the local policy offered it
+  let m2  = <'v2','M2','weak',kvn,nE,'none',ssw>
+      tau = h(<$GW,$ECU,m1,m2>)
+      km  = comb(kmac(kid,tau,'auth'), kmac(ssw,tau,'kem'))
+      kc  = kmac(km,'conf','child')
+  in
+    [ GW1($GW,$ECU,kvn,kid,~x,~dk,m1,'both'), In(<m2, macE>) ]
+  --[ Eq(macE, kmac(kc,<'ECU',tau>,'kc'))
+    , GW_Commit($GW,$ECU,kvn,'both','weak',km,tau) ]->
+    [ Out(<'v2','M3',kvn,kmac(kc,<'GW',tau>,'kc')>) ]
+
+/* ---------------- ECU: M3 ---------------- */
+rule ECU_2:
+  let kc = kmac(km,'conf','child') in
+    [ ECU1($ECU,$GW,kvn,offer,suite,km,tau), In(<'v2','M3',kvn,macG>) ]
+  --[ Eq(macG, kmac(kc,<'GW',tau>,'kc'))
+    , ECU_Commit($ECU,$GW,kvn,offer,suite,km,tau) ]->
+    [ ]
+
+restriction Equality: "All a b #i. Eq(a,b)@i ==> a = b"
+
+/* ======================== LEMMAS ======================== */
+lemma exec_strong: exists-trace
+  "Ex g e v k t #i #j. GW_Commit(g,e,v,'both','strong',k,t)@i
+                     & ECU_Commit(e,g,v,'both','strong',k,t)@j
+                     & not (Ex a b c #r. RevealKID(a,b,c)@r)"
+
+lemma exec_weak: exists-trace
+  "Ex g e v k t #i #j. GW_Commit(g,e,v,'both','weak',k,t)@i
+                     & ECU_Commit(e,g,v,'both','weak',k,t)@j
+                     & not (Ex a b c #r. RevealKID(a,b,c)@r)"
+
+/* secrecy while THIS key version is unrevealed, whatever else leaks */
+lemma secrecy_GW:
+  "All g e v o s k t #i. GW_Commit(g,e,v,o,s,k,t)@i
+      & not (Ex #r. RevealKID(g,e,v)@r) ==> not (Ex #j. K(k)@j)"
+lemma secrecy_ECU:
+  "All g e v o s k t #i. ECU_Commit(e,g,v,o,s,k,t)@i
+      & not (Ex #r. RevealKID(g,e,v)@r) ==> not (Ex #j. K(k)@j)"
+
+/* PFS + hybrid: K_ID leaks later AND one of the two components is broken */
+lemma pfs_hybrid_GW:
+  "All g e v o k t #i. GW_Commit(g,e,v,o,'strong',k,t)@i
+      & (All #r. RevealKID(g,e,v)@r ==> #i < #r)
+      & not ((Ex #a. BreakDH(t)@a) & (Ex #b. BreakKEM(t)@b))
+      ==> not (Ex #j. K(k)@j)"
+lemma pfs_hybrid_ECU:
+  "All g e v o k t #i. ECU_Commit(e,g,v,o,'strong',k,t)@i
+      & (All #r. RevealKID(g,e,v)@r ==> #i < #r)
+      & not ((Ex #a. BreakDH(t)@a) & (Ex #b. BreakKEM(t)@b))
+      ==> not (Ex #j. K(k)@j)"
+
+/* mutual injective agreement on version, OFFER, suite, key and transcript */
+lemma inj_agreement_GW:
+  "All g e v o s k t #i. GW_Commit(g,e,v,o,s,k,t)@i
+      & not (Ex #r. RevealKID(g,e,v)@r & #r < #i)
+      ==> (Ex #j. ECU_Running(e,g,v,o,s,k,t)@j & #j < #i)
+        & not (Ex g2 e2 v2 o2 s2 #i2. GW_Commit(g2,e2,v2,o2,s2,k,t)@i2 & not (#i2 = #i))"
+lemma inj_agreement_ECU:
+  "All g e v o s k t #i. ECU_Commit(e,g,v,o,s,k,t)@i
+      & not (Ex #r. RevealKID(g,e,v)@r & #r < #i)
+      ==> (Ex #j. GW_Commit(g,e,v,o,s,k,t)@j & #j < #i)
+        & not (Ex g2 e2 v2 o2 s2 #i2. ECU_Commit(e2,g2,v2,o2,s2,k,t)@i2 & not (#i2 = #i))"
+
+/* downgrade resistance, although the weak KEM is fully broken */
+lemma no_downgrade_GW:
+  "All g e v o k t #i #c. GW_Commit(g,e,v,o,'weak',k,t)@i & Cap(e,'strong')@c
+      ==> (Ex #r. RevealKID(g,e,v)@r & #r < #i)"
+lemma no_downgrade_ECU:
+  "All g e v o k t #i #c. ECU_Commit(e,g,v,o,'weak',k,t)@i & Cap(e,'strong')@c ==> F"
+
+/* EXPECTED ATTACK: documents that the weak suite has no PFS (shows the model can
+   find attacks, and why deployments should not offer a weak suite) */
+lemma weak_suite_has_no_pfs: exists-trace
+  "Ex g e v o k t #i #r #j. GW_Commit(g,e,v,o,'weak',k,t)@i & RevealKID(g,e,v)@r
+      & #i < #r & K(k)@j"
+/* EXPECTED ATTACK: both components broken and K_ID leaked */
+lemma both_broken_no_pfs: exists-trace
+  "Ex g e v o k t #i #r #a #b #j. GW_Commit(g,e,v,o,'strong',k,t)@i & RevealKID(g,e,v)@r
+      & #i < #r & BreakDH(t)@a & BreakKEM(t)@b & K(k)@j"
+end

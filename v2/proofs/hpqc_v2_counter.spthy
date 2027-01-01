@@ -1,0 +1,18 @@
+/* HPQC-KE/768 v2 -- K_ID version counter: no rollback.
+   Over-approximation: EVERY blob is accepted as authentic, so the result does not rely
+   on cryptography, only on the "strictly larger" check and on the counter living in
+   non-volatile HSM storage. A jump from version m to n > m is modelled as n-m unit
+   steps of which only the last one needs to be an installation.
+   Run: tamarin-prover --prove hpqc_v2_counter.spthy */
+theory HPQC_v2_Counter
+begin
+builtins: multiset
+rule Slot:    [ Fr(~s) ] --[ Start(~s) ]-> [ Counter(~s,'1') ]
+rule Install: [ Counter(~s,x), In(x) ] --[ Installed(~s,x) ]-> [ Counter(~s, x + '1') ]
+lemma exec: exists-trace "Ex s a b #i #j. Installed(s,a)@i & Installed(s,b)@j & #i < #j"
+lemma linear_order [reuse,use_induction]:
+  "All s x y #i #j. Installed(s,x)@i & Installed(s,y)@j
+      ==> (Ex z. x + z = y) | (Ex z. y + z = x) | y = x"
+lemma no_rollback [reuse,use_induction]:
+  "All s x y #i #j. Installed(s,x)@i & Installed(s,y)@j ==> #i < #j ==> Ex z. x + z = y"
+end

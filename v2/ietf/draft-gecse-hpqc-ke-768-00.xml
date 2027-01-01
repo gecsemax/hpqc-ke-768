@@ -1,0 +1,281 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE rfc [ <!ENTITY nbsp "&#160;"> ]>
+<rfc xmlns:xi="http://www.w3.org/2001/XInclude" version="3" docName="draft-gecse-hpqc-ke-768-00" ipr="trust200902"
+     submissionType="independent" category="exp" xml:lang="en" tocInclude="true" symRefs="true" sortRefs="true">
+<front>
+<title abbrev="HPQC-KE/768">HPQC-KE/768: Hybrid Post-Quantum Key Establishment for Constrained Broadcast Buses such as CAN FD</title>
+<seriesInfo name="Internet-Draft" value="draft-gecse-hpqc-ke-768-00"/>
+<author fullname="Max Gecse" initials="M." surname="Gecse"><organization>BlackAnalytica Research</organization>
+<address><postal><country>Hungary</country></postal><email>ietf@blackanalytica.com</email></address></author>
+<date year="2027" month="January" day="1"/>
+<keyword>post-quantum</keyword><keyword>CAN FD</keyword><keyword>SecOC</keyword><keyword>X-Wing</keyword>
+<abstract><t>This document specifies HPQC-KE/768 version 2, a three-message authenticated key establishment protocol for two nodes on a bus with small frames, such as a gateway and an electronic control unit on Controller Area Network with Flexible Data-Rate (CAN FD). It uses the X-Wing hybrid key encapsulation mechanism (X25519 and ML-KEM-768) and authenticates both nodes with a pre-shared symmetric key, so that no post-quantum signature or certificate is transferred. The document also specifies suite negotiation, error handling, and the provisioning and replacement of the pre-shared key.</t>
+<t>The protocol has not been reviewed by an independent party.</t></abstract>
+</front>
+<middle>
+<section anchor="intro"><name>Introduction</name>
+<t>In-vehicle message authentication, for example AUTOSAR Secure Onboard Communication (SecOC) <xref target="SECOC"/>, presupposes that the communicating nodes share a symmetric key. Distributing that key with elliptic-curve methods alone leaves recorded traffic exposed to a future quantum computer. Post-quantum signatures and certificates are several kilobytes long, while a CAN FD frame carries at most 64 octets.</t>
+<t>HPQC-KE/768 avoids signatures. Each pair of nodes holds a 256-bit identity key (K_ID) inside a hardware security module (HSM). K_ID authenticates an ephemeral hybrid key encapsulation. The handshake takes 40 CAN FD data frames.</t>
+<t>Version 2 replaces version 1, which was published only as a preprint. The versions do not interoperate. Differences are listed in <xref target="changes"/>.</t>
+<section><name>Applicability</name><t>The protocol is intended for two nodes that are provisioned by a common authority and can protect a symmetric key. It is not intended for the open Internet, where protocols with certificate-based authentication are appropriate.</t></section>
+</section>
+<section><name>Conventions and Definitions</name>
+<t>The key words "<bcp14>MUST</bcp14>", "<bcp14>MUST NOT</bcp14>", "<bcp14>REQUIRED</bcp14>", "<bcp14>SHALL</bcp14>", "<bcp14>SHALL NOT</bcp14>", "<bcp14>SHOULD</bcp14>", "<bcp14>SHOULD NOT</bcp14>", "<bcp14>RECOMMENDED</bcp14>", "<bcp14>NOT RECOMMENDED</bcp14>", "<bcp14>MAY</bcp14>", and "<bcp14>OPTIONAL</bcp14>" in this document are to be interpreted as described in BCP 14 <xref target="RFC2119"/> <xref target="RFC8174"/> when, and only when, they appear in all capitals, as shown here.</t>
+<t>All integers are unsigned and in network byte order. "||" is concatenation, XOR is bitwise exclusive or. Lengths are in octets unless stated otherwise.</t>
+<dl>
+<dt>GW:</dt><dd>gateway, the initiator.</dd>
+<dt>ECU:</dt><dd>electronic control unit, the responder.</dd>
+<dt>ID_GW, ID_ECU:</dt><dd>8-octet device identifiers, known to both nodes from provisioning.</dd>
+<dt>K_ID:</dt><dd>32-octet identity key of one GW/ECU pair.</dd>
+<dt>KVN:</dt><dd>32-bit version number of K_ID. 0 means "no key".</dd>
+<dt>K_DEV:</dt><dd>32-octet device key shared by one HSM and the provisioning backend.</dd>
+<dt>KMAC(K, X, n, S):</dt><dd>KMAC256 <xref target="SP800-185"/> with key K, message X, output of n octets, and customization string "HPQC-KE/768 v2 " || S, encoded in ASCII without a terminator.</dd>
+<dt>SHA3(X):</dt><dd>SHA3-256 <xref target="FIPS202"/>.</dd>
+</dl></section>
+<section anchor="suites"><name>Suites</name>
+<t>A suite is one bit of a 16-bit mask.</t>
+<table anchor="tab-suites"><name>Suites</name><thead><tr><th>Bit mask</th><th>Key encapsulation</th><th>Status</th></tr></thead>
+<tbody><tr><td>0x0001</td><td>X-Wing (X25519, ML-KEM-768)</td><td>mandatory to implement</td></tr>
+<tr><td>0x0002-0x4000</td><td>unassigned</td><td><bcp14>MUST NOT</bcp14> be sent</td></tr>
+<tr><td>0x8000</td><td>test suite without security</td><td><bcp14>MUST NOT</bcp14> be present in production builds</td></tr></tbody></table>
+<section><name>X-Wing</name>
+<t>Suite 0x0001 uses X-Wing as defined in <xref target="I-D.connolly-cfrg-xwing-kem"/>. The construction is repeated here to make this document self-contained. ML-KEM-768 is specified in <xref target="FIPS203"/> and X25519 in <xref target="RFC7748"/>.</t>
+<sourcecode type="pseudocode"><![CDATA[
+KeyGen(seed[32]):
+  e           = SHAKE256(seed, 96)
+  d = e[0..31];  z = e[32..63]
+  (ek, dk)    = ML-KEM-768.KeyGen_internal(d, z)
+  sk_X        = e[64..95];  X = X25519(sk_X, 9)
+
+Encaps(ek, X):
+  check ek as required by FIPS 203, Section 7.2; abort on failure
+  y           = random(32);  Y = X25519(y, 9);  ss_X = X25519(y, X)
+  (ss_M, ct)  = ML-KEM-768.Encaps(ek)
+  ss          = Combine(ss_M, ss_X, Y, X)
+
+Decaps(seed, ct, Y):
+  ss_M        = ML-KEM-768.Decaps(dk, ct);  ss_X = X25519(sk_X, Y)
+  ss          = Combine(ss_M, ss_X, Y, X)
+
+Combine(ss_M, ss_X, Y, X):
+  SHA3(ss_M || ss_X || Y || X || 0x5c2e2f2f5e5c)
+]]></sourcecode>
+<t>The X25519 values X and Y are the same values that an ephemeral Diffie-Hellman exchange would send. Using X-Wing therefore adds no octets to the messages.</t></section>
+</section>
+<section anchor="formats"><name>Message Formats</name>
+<section><name>Common Header</name>
+<artwork><![CDATA[
+ 0                   1                   2                   3
+ 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7 8 9 0 1
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+| Version = 2   |     Type      |            Suites             |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+|                              KVN                              |
++-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+]]></artwork>
+<t>Types are 0x01 (M1), 0x02 (M2), 0x03 (M3), 0x10 (key update) and 0x7F (alert). In M1 the Suites field is the set of suites that the GW accepts. In M2 and M3 exactly one bit is set.</t></section>
+<section><name>M1, GW to ECU, 1256 octets</name>
+<artwork><![CDATA[
++------------+----------+--------+-------------+------------+
+| Header (8) | N_G (16) | X (32) | ek (1184)   | MAC_1 (16) |
++------------+----------+--------+-------------+------------+
+0            8          24       56            1240      1256
+]]></artwork></section>
+<section><name>M2, ECU to GW, 1160 octets</name>
+<artwork><![CDATA[
++------------+----------+--------+-------------+------------+
+| Header (8) | N_E (16) | Y (32) | ct (1088)   | MAC_E (16) |
++------------+----------+--------+-------------+------------+
+0            8          24       56            1144      1160
+]]></artwork></section>
+<section><name>M3, GW to ECU, 24 octets</name>
+<artwork><![CDATA[
++------------+------------+
+| Header (8) | MAC_G (16) |
++------------+------------+
+0            8           24
+]]></artwork></section>
+<section><name>Alert, 8 octets</name><t>An alert is a header whose Suites field carries an error code from <xref target="errors"/>. Alerts are not authenticated.</t></section>
+<section><name>Transport on CAN FD</name>
+<t>Messages are segmented with ISO 15765-2 <xref target="ISO15765-2"/> in 64-octet frames. The first frame carries 62 and each consecutive frame 63 octets of payload. M1 takes 20 frames, M2 19 frames and M3 one frame, plus flow control. Version 1 needed the same number of data frames.</t></section>
+</section>
+<section anchor="handshake"><name>Handshake</name>
+<artwork><![CDATA[
+GW                                                       ECU
+seed, N_G random; (ek, X) = KeyGen(seed)
+             M1 = Hdr || N_G || X || ek || MAC_1
+   ---------------------------------------------------->
+                                    check MAC_1, select suite
+                          N_E random; (ct, Y, ss) = Encaps(ek, X)
+             M2 = Hdr || N_E || Y || ct || MAC_E
+   <----------------------------------------------------
+ss = Decaps(seed, ct, Y); check MAC_E
+             M3 = Hdr || MAC_G
+   ---------------------------------------------------->
+                                                  check MAC_G
+]]></artwork>
+<section anchor="ks"><name>Key Schedule</name>
+<t>M1' and M2' are M1 and M2 without their final MAC field.</t>
+<sourcecode type="pseudocode"><![CDATA[
+MAC_1    = KMAC(K_ID, SHA3(ID_GW || ID_ECU || M1'), 16, "m1")
+tau      = SHA3("HPQC-KE/768 v2 transcript" ||
+                ID_GW || ID_ECU || M1 || M2')
+K_master = KMAC(K_ID, tau, 32, "auth") XOR KMAC(ss, tau, 32, "kem")
+K_conf   = KMAC(K_master, "", 32, "confirm")
+K_SecOC  = KMAC(K_master, "", 16, "SecOC-MAC")
+FV_epoch = KMAC(K_master, "",  8, "FV-epoch")
+MAC_E    = KMAC(K_conf, "ECU" || tau, 16, "kc")
+MAC_G    = KMAC(K_conf, "GW"  || tau, 16, "kc")
+]]></sourcecode>
+<t>Each secret is used as a KMAC key, never as part of a KMAC message. This is the reason for the two terms of K_master; see <xref target="sec-combiner"/>.</t></section>
+<section><name>GW Processing</name>
+<ol><li>To start, the GW generates fresh N_G and seed, and sends M1. A seed <bcp14>MUST NOT</bcp14> be used for more than one handshake.</li>
+<li>On M2, the GW checks length, version, type and KVN; a mismatch is ignored. The suite <bcp14>MUST</bcp14> be a single bit that was offered in M1. The GW then decapsulates, computes the key schedule and compares MAC_E in constant time.</li>
+<li>If MAC_E is correct, the GW sends M3 and holds the new keys as described in <xref target="activation"/>. If it is wrong, the GW <bcp14>MUST</bcp14> abort.</li>
+<li>In both cases the GW <bcp14>MUST</bcp14> erase the seed, ss, K_master and K_conf.</li></ol></section>
+<section><name>ECU Processing</name>
+<ol><li>On M1, the ECU checks length, version and type; a mismatch is ignored. If M1 is identical to the M1 it has already answered in the running handshake, it resends the stored M2 and generates nothing new.</li>
+<li>The ECU checks MAC_1 before any public-key operation. If MAC_1 is wrong it drops M1 and leaves a running handshake untouched.</li>
+<li>The ECU selects the strongest suite, in the order of its local policy, that is in both the offer and its own accepted set. If there is none, it aborts.</li>
+<li>The ECU encapsulates, computes the key schedule, erases y, ss, K_master and K_conf, and sends M2. It keeps the derived keys as pending.</li>
+<li>On M3, the ECU compares MAC_G in constant time. Only after success may it use the keys.</li></ol></section>
+</section>
+<section anchor="errors"><name>Error Handling</name>
+<t>A failed handshake <bcp14>MUST NOT</bcp14> disable message authentication, <bcp14>MUST NOT</bcp14> cause a fallback to a suite or version that was not offered, and <bcp14>MUST NOT</bcp14> delay safety-relevant traffic. The nodes continue with the session key that is currently active.</t>
+<table><name>Errors</name><thead><tr><th>Code</th><th>Event</th><th>Reaction</th></tr></thead><tbody>
+<tr><td>none</td><td>wrong length, version, type, or unexpected message</td><td>ignore; state unchanged</td></tr>
+<tr><td>0x0001</td><td>KVN unknown</td><td>ignore; alert <bcp14>MAY</bcp14> be sent</td></tr>
+<tr><td>0x0002</td><td>no acceptable suite</td><td>abort; alert <bcp14>MAY</bcp14> be sent; log</td></tr>
+<tr><td>none</td><td>MAC_1 wrong</td><td>ignore; count</td></tr>
+<tr><td>none</td><td>MAC_E or MAC_G wrong</td><td>abort; erase; count; no alert</td></tr>
+<tr><td>none</td><td>ek fails the FIPS 203 check, random source fails</td><td>abort; erase; log</td></tr>
+<tr><td>none</td><td>ISO-TP sequence error or timeout</td><td>discard the partial message</td></tr></tbody></table>
+<t>A received alert is a diagnostic hint. It <bcp14>MUST NOT</bcp14> change state, policy or keys. ML-KEM decapsulation does not report an invalid ct; it yields an unrelated secret, which appears as a wrong MAC_E.</t>
+<section><name>Timers and Retransmission</name>
+<t>The values are defaults that an integrator <bcp14>SHOULD</bcp14> adapt to measured execution times.</t>
+<ul><li>GW waiting for M2: 300 ms. It then resends the identical M1, at most twice, and aborts.</li>
+<li>ECU waiting for M3: 300 ms. It then resends the identical M2, at most twice, and aborts.</li>
+<li>After a completed handshake the GW keeps M3, which is not secret, and resends it if it receives the identical M2 again. It discards M3 once it has received a message protected with the new key.</li>
+<li>After an abort the GW waits 1 s before a new handshake and doubles the time after each further failure, up to 60 s.</li>
+<li>Three consecutive MAC failures <bcp14>SHOULD</bcp14> raise a diagnostic trouble code.</li>
+<li>An ECU <bcp14>SHOULD</bcp14> perform at most one encapsulation per second per peer.</li></ul>
+<t>Handshake frames <bcp14>SHOULD</bcp14> use a CAN identifier of low priority.</t></section>
+<section anchor="activation"><name>Key Activation</name>
+<t>M3 can be lost after the GW has accepted the keys. To keep both nodes working:</t>
+<ul><li>The ECU sends with the new key as soon as MAC_G is verified.</li>
+<li>The GW accepts both keys after sending M3, and sends with the new key once it has received a message that verifies under it.</li>
+<li>Each node erases the old key 1 s after it has started to send with the new key. If the GW does not see the new key in use within 2 s, it discards the new key and starts again.</li></ul></section>
+</section>
+<section anchor="lifecycle"><name>Identity Key Life Cycle</name>
+<section><name>Requirements</name>
+<ul><li>K_ID <bcp14>MUST</bcp14> be random and unique per GW/ECU pair and per vehicle. It <bcp14>MUST NOT</bcp14> be derived from a vehicle identification number or shared by a fleet.</li>
+<li>K_ID and K_DEV <bcp14>MUST</bcp14> be non-exportable from the HSM. KVN <bcp14>MUST</bcp14> be stored in non-volatile HSM memory.</li>
+<li>K_DEV is written by the device manufacturer in a secure environment and registered at the backend with the device identifier.</li></ul></section>
+<section anchor="ku"><name>Key Update Message</name>
+<t>The backend sends K_ID to a device in a message of 102 octets. Dev is the identifier of the receiving device, Peer that of the other node.</t>
+<artwork><![CDATA[
++---------+----------+---------+----------+---------+------------+
+| 02 (1)  | 10 (1)   | Dev (8) | Peer (8) | KVN (4) | Nonce (16) |
++---------+----------+---------+----------+---------+------------+
+| C (32)                       | T (32)                          |
++------------------------------+---------------------------------+
+
+H   = first 38 octets
+K_w = KMAC(K_DEV, H, 32, "kid-kek")
+C   = K_ID XOR KMAC(K_w, "", 32, "kid-enc")
+T   = KMAC(K_w, C, 32, "kid-tag")
+]]></artwork>
+<t>The backend <bcp14>MUST</bcp14> generate Nonce at random for each message. The device <bcp14>MUST</bcp14> check Dev, Peer and T, and <bcp14>MUST</bcp14> reject a KVN that is not larger than the largest KVN it has accepted for this peer. It performs the checks and the decryption inside the HSM.</t></section>
+<section><name>Replacing an ECU in the Workshop</name>
+<ol><li>The workshop tool reads the identifiers of the GW and the new ECU and requests keys from the backend. Authentication and authorization of the workshop are outside the scope of this document.</li>
+<li>The backend checks that the new device is registered and not reported as stolen or scrapped. It generates a new K_ID, sets KVN to one more than the largest value issued for the GW or the ECU, and returns one key update message for each of the two devices. The tool cannot read or alter the key.</li>
+<li>Both devices store the key as pending. Existing keys remain active.</li>
+<li>The GW runs a handshake with the new KVN. After success both nodes mark the key active and erase the older K_ID of this slot. After failure the pending key remains and the handshake can be repeated.</li>
+<li>The tool reports the result to the backend, which marks the removed ECU as retired.</li></ol>
+<t>The removed ECU still holds its old K_ID. It is of no use in this vehicle, because the GW has erased that version. If the GW itself is replaced, the procedure is repeated for each ECU. Key update messages can be fetched in advance for a workshop without a network connection.</t></section>
+</section>
+<section anchor="security"><name>Security Considerations</name>
+<section><name>Model and Goals</name>
+<t>The attacker controls the bus: it reads, drops, changes, replays and injects frames. The goals are secrecy of the session keys, mutual authentication with agreement on identities, KVN, offer, suite and transcript, forward secrecy against later disclosure of K_ID, and resistance to downgrade.</t></section>
+<section anchor="sec-combiner"><name>Hybrid Key and Standard-Model Argument</name>
+<t>X-Wing is analysed in <xref target="XWING"/>. This document relies on that analysis for the indistinguishability of ss if either X25519 or ML-KEM-768 is secure, under the assumptions stated there.</t>
+<t>Both terms of K_master use KMAC keyed in its key input. If KMAC256 is a pseudorandom function, K_master is pseudorandom as long as either ss or K_ID is unknown to the attacker. Neither a random oracle nor a dual-PRF assumption is needed for this step. With the earlier form KMAC(K_ID, ss || tau), disclosure of K_ID would leave the secret in the message input and require a dual-PRF assumption on KMAC.</t>
+<t>This step has been checked with EasyCrypt for a single session in which the attacker chooses K_ID and tau. The bound is the sum of the IND-CPA advantage against the KEM and two PRF advantages. The proof takes the security of X-Wing and the PRF property of KMAC as premises. It covers neither multiple sessions nor authentication.</t></section>
+<section><name>Symbolic Analysis</name>
+<t>A Tamarin model with unbounded sessions and compromised other pairs confirms, for ideal primitives: secrecy; forward secrecy even if K_ID leaks later and one of the two KEM components is broken; injective agreement in both directions; and that two nodes which both support the strong suite never complete with the weak one, although the weak KEM is modelled as broken. Separate models cover the key update message and the version counter. XOR is abstracted to a free function symbol.</t></section>
+<section><name>Limits</name>
+<ul><li>K_ID is symmetric. Whoever obtains it can impersonate either node from then on. Forward secrecy protects earlier sessions only.</li>
+<li>If a suite with a broken KEM is accepted by policy, its sessions have no forward secrecy. Nodes <bcp14>SHOULD</bcp14> offer only suites they need.</li>
+<li>A node <bcp14>MUST NOT</bcp14> use one K_ID for version 1 and version 2 of this protocol, and <bcp14>MUST NOT</bcp14> start version 1 after a failure of version 2.</li>
+<li>An attacker on the bus can always prevent communication. A recorded M1 passes the check of MAC_1 and costs the ECU one encapsulation; the rate limit bounds this cost.</li>
+<li>MAC fields are 128 bits long.</li>
+<li>Most HSMs deployed in vehicles accelerate AES but not SHA-3. Where KMAC cannot run inside the HSM boundary, K_ID would leave it, and this specification is not met.</li></ul></section>
+<section><name>Implementation</name>
+<t>Implementations <bcp14>MUST</bcp14> run in time independent of secrets, <bcp14>MUST</bcp14> erase ephemeral values, and <bcp14>MUST</bcp14> use a random source suitable for key generation. Protection against power analysis and fault injection is necessary where physical access is a threat, which is usual in vehicles, and is not addressed here.</t></section>
+</section>
+<section><name>IANA Considerations</name><t>This document has no IANA actions. Suite values are assigned only by this document and its successors.</t></section>
+<section removeInRFC="true"><name>Implementation Status</name>
+<t>This section follows <xref target="RFC7942"/>. A reference implementation in C and the formal models are developed by the author at https://github.com/gecsemax/hpqc-ke-768. The C code reproduces the X-Wing test vectors and the values in <xref target="vectors"/>, which were generated by a separate Python model. It has been run on x86-64 and on an emulated Cortex-M4. It has not been measured on automotive hardware and has not been reviewed.</t></section>
+</middle>
+<back>
+<references><name>References</name>
+<references><name>Normative References</name>
+<reference anchor="RFC2119" target="https://www.rfc-editor.org/info/rfc2119"><front><title>Key words for use in RFCs to Indicate Requirement Levels</title><author fullname="S. Bradner" initials="S." surname="Bradner"/><date month="March" year="1997"/></front><seriesInfo name="BCP" value="14"/><seriesInfo name="RFC" value="2119"/><seriesInfo name="DOI" value="10.17487/RFC2119"/></reference>
+<reference anchor="RFC8174" target="https://www.rfc-editor.org/info/rfc8174"><front><title>Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words</title><author fullname="B. Leiba" initials="B." surname="Leiba"/><date month="May" year="2017"/></front><seriesInfo name="BCP" value="14"/><seriesInfo name="RFC" value="8174"/><seriesInfo name="DOI" value="10.17487/RFC8174"/></reference>
+<reference anchor="RFC7748" target="https://www.rfc-editor.org/info/rfc7748"><front><title>Elliptic Curves for Security</title><author fullname="A. Langley" initials="A." surname="Langley"/><author fullname="M. Hamburg" initials="M." surname="Hamburg"/><author fullname="S. Turner" initials="S." surname="Turner"/><date month="January" year="2016"/></front><seriesInfo name="RFC" value="7748"/><seriesInfo name="DOI" value="10.17487/RFC7748"/></reference>
+<reference anchor="FIPS202" target="https://doi.org/10.6028/NIST.FIPS.202"><front><title>SHA-3 Standard: Permutation-Based Hash and Extendable-Output Functions</title><author><organization>National Institute of Standards and Technology</organization></author><date month="August" year="2015"/></front><seriesInfo name="FIPS" value="202"/></reference>
+<reference anchor="FIPS203" target="https://doi.org/10.6028/NIST.FIPS.203"><front><title>Module-Lattice-Based Key-Encapsulation Mechanism Standard</title><author><organization>National Institute of Standards and Technology</organization></author><date month="August" year="2024"/></front><seriesInfo name="FIPS" value="203"/></reference>
+<reference anchor="SP800-185" target="https://doi.org/10.6028/NIST.SP.800-185"><front><title>SHA-3 Derived Functions: cSHAKE, KMAC, TupleHash and ParallelHash</title><author fullname="J. Kelsey" initials="J." surname="Kelsey"/><author fullname="S. Chang" initials="S." surname="Chang"/><author fullname="R. Perlner" initials="R." surname="Perlner"/><date month="December" year="2016"/></front><seriesInfo name="NIST SP" value="800-185"/></reference>
+<reference anchor="ISO15765-2"><front><title>Road vehicles - Diagnostic communication over Controller Area Network (DoCAN) - Part 2: Transport protocol and network layer services</title><author><organization>International Organization for Standardization</organization></author></front><seriesInfo name="ISO" value="15765-2"/></reference>
+</references>
+<references><name>Informative References</name>
+<reference anchor="I-D.connolly-cfrg-xwing-kem" target="https://datatracker.ietf.org/doc/html/draft-connolly-cfrg-xwing-kem-11"><front><title>X-Wing: general-purpose hybrid post-quantum KEM</title><author fullname="D. Connolly" initials="D." surname="Connolly"/><author fullname="P. Schwabe" initials="P." surname="Schwabe"/><author fullname="B. Westerbaan" initials="B." surname="Westerbaan"/><date day="23" month="September" year="2026"/></front><seriesInfo name="Internet-Draft" value="draft-connolly-cfrg-xwing-kem-11"/></reference>
+<reference anchor="XWING" target="https://eprint.iacr.org/2024/039"><front><title>X-Wing: The Hybrid KEM You've Been Looking For</title><author fullname="M. Barbosa" initials="M." surname="Barbosa"/><author fullname="D. Connolly" initials="D." surname="Connolly"/><author fullname="J. Duarte" initials="J." surname="Duarte"/><author fullname="A. Kaiser" initials="A." surname="Kaiser"/><author fullname="P. Schwabe" initials="P." surname="Schwabe"/><author fullname="K. Varner" initials="K." surname="Varner"/><author fullname="B. Westerbaan" initials="B." surname="Westerbaan"/><date year="2024"/></front><refcontent>IACR Communications in Cryptology, Vol. 1, No. 1</refcontent></reference>
+<reference anchor="RFC7942" target="https://www.rfc-editor.org/info/rfc7942"><front><title>Improving Awareness of Running Code: The Implementation Status Section</title><author fullname="Y. Sheffer" initials="Y." surname="Sheffer"/><author fullname="A. Farrel" initials="A." surname="Farrel"/><date month="July" year="2016"/></front><seriesInfo name="BCP" value="205"/><seriesInfo name="RFC" value="7942"/><seriesInfo name="DOI" value="10.17487/RFC7942"/></reference>
+<reference anchor="SECOC"><front><title>Specification of Secure Onboard Communication Protocol</title><author><organization>AUTOSAR</organization></author></front></reference>
+</references></references>
+<section anchor="vectors"><name>Test Vectors</name>
+<t>Values are hexadecimal; long values are wrapped. The GW random octets are N_G followed by seed. The ECU random octets are N_E, the 32-octet ML-KEM message, and y.</t>
+<sourcecode type="test-vectors"><![CDATA[
+# Handshake, KVN = 7, suite 0x0001
+K_ID:
+  6770304e90402f2359ad45a451b235e8365ca6191bb413550ce313d1109a9eb8
+ID_GW:
+  47572d5a4f4e4531
+ID_ECU:
+  4543552d30303030
+GW random:
+  d6995861b6ad6ff051bdcf6b26e4de793377f36cf1d49b2621c50d033bfa9424
+  ecd98ee53209860fd17863f8ac860024
+ECU random:
+  28e8d23ad1a278f94befb4fecda2e46c22255eeb56b584d16156c033a10511e6
+  aae221296c8404a1e6847ef742f58dbe4e219a4cc4aea7ad3a1938a17ab7499f
+  2fc6b8d11795bc9d768542954f08f581
+SHA3(M1):
+  6e3d29b37f086ec74f7ee85eb2e5eb613d4edb29d516cb97fde02bfad3aadf76
+SHA3(M2):
+  cfcf01e3d930587bbf7fa8797cf399dbd4af966965ef83f6995403748f177460
+M3:
+  0203000100000007105c579a77f130f081f396ec25121da6
+K_SecOC:
+  139c9180abfbcf4ae4ef5ebc53386c21
+FV_epoch:
+  0718b6b7814807aa
+# Key update, KVN = 9, Dev = ECU-0001, Peer = GW-ZONE1
+K_DEV:
+  1fc7928dd56e21baa5fcf91496d161dc7f063e4de3099aee9303dcca9f5a4d34
+Nonce:
+  1b495e9cb6691ff471198653c5de279b
+K_ID:
+  38b8d8f09dcc9e5efc6b96a87922086d8e29b1c6f10dc91ab9d5d20d4277ff6c
+Message:
+  02104543552d3030303147572d5a4f4e4531000000091b495e9cb6691ff47119
+  8653c5de279b8c8483727c4ce3536963a25e8a8b4630b945328aac53ed4517d4
+  74184c623ea409fb4b7b05d3db63cd6b12fef2f37bad76fe7d2c1467975f822a
+  e79286006ecc
+]]></sourcecode></section>
+<section anchor="changes"><name>Changes from Version 1</name>
+<ul><li>X-Wing replaces the concatenation of the two shared secrets.</li><li>K_master is the XOR of two separately keyed KMAC values.</li>
+<li>The fixed 8-octet suite name is replaced by a header with version, offer and KVN; both are authenticated.</li><li>MAC_1 protects the ECU from forged M1 messages.</li>
+<li>Device identifiers are part of the transcript.</li><li>Error handling, key activation and the K_ID life cycle are specified.</li></ul></section>
+</back></rfc>

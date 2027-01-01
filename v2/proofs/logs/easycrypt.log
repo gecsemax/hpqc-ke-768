@@ -1,0 +1,4 @@
+EasyCrypt r2023.09, Z3 4.8.12
+$ easycrypt compile -p Z3 hpqc_v2_combiner.ec
+exit code: 0 (0 = every lemma checked)
+admit/axiom count in file: 0
